@@ -1,0 +1,52 @@
+# CONTEXTO Y REGLAS DEL PROYECTO: AGROAUDIT
+
+## 1. Propósito y Lógica de Negocio (Zero-Trust)
+Aplicación móvil para auditar la venta y clasificación de cosechas en finca y evitar la colusión entre el trabajador y el comprador (subfacturación de racimos Grandes pasados como Medianos o Pequeños, o robo por volumen).
+- **Productos:** MAQUENO, VERDE, SEDA, ORITO.
+- **Tamaños (Calibres):** G (Grande), M (Mediano), P (Pequeño).
+- **Precios Base por defecto:**
+  - MAQUENO: G=$9.0, M=$5.0, P=$2.0
+  - VERDE: G=$3.0, M=$1.5, P=$0.5
+  - SEDA: G=$3.0, M=$2.0, P=$1.0
+  - ORITO: G=$2.0, M=$1.0, P=$0.5
+- **Modelo de Conteo (Cinta de Secuencia):** Replicar el cuaderno de campo físico. No se ingresa un total directo; el trabajador presiona botones de incremento (+1, +2, +3, +5, +10, +Otro) y la app guarda el arreglo de la secuencia (ej. [2, 10, 3, 1, 3, 1] = 20 racimos x $9 = $180).
+
+## 2. Reglas de Interfaz (UI/UX en Campo)
+- **Cero Teclado Nativo:** Prohibido usar TextInput con teclado del sistema durante el conteo de racimos. Todo se opera mediante botones grandes de alto contraste para uso bajo el sol con una sola mano.
+- **Compatibilidad de Pantalla:** Diseño responsivo optimizado para pantallas pequeñas y de gama de entrada evitando superposiciones y usando áreas seguras.
+- **Cambio de Categoría sin fricción:** Pestañas superiores fijas para alternar entre MAQUENO, VERDE, SEDA y ORITO conservando el estado acumulado en memoria.
+
+## 3. Sistema de Auditoría por Cámara y Feature Flags
+El rigor de la auditoría se controla mediante el parámetro `nivel_auditoria` almacenado en SQLite:
+- **Nivel 1 (Demo / Calculadora):** 0% fotos sorpresa durante el conteo. Solo exige 1 foto obligatoria del camión cargado al cerrar la venta.
+- **Nivel 2 (Activación Silenciosa):** Activa el algoritmo de probabilidad ponderada tras cada toque (G: 5%, M: 25%, P: 45%; si hay racha de 4 toques seguidos en M o P, sube a 80%). Tope duro (`max_fotos_sorpresa`): máximo 2 fotos sorpresa por venta.
+- **Nivel 3 (Auditoría Estricta):** Añade temporizador regresivo obligatorio (40 segundos) en el modal de cámara sorpresa. Si expira el tiempo, no detiene la venta pero marca el registro con `alerta_sospecha = 1`.
+- **Regla Anti-Fraude:** Cuando un toque dispara la cámara sorpresa, se bloquea el botón de "Deshacer/Borrar" para ese ingreso (`bloqueoDeshacer = true`).
+- **Cámara Instantánea (Zero-Confirmation):** El modal de cámara toma la foto en un solo toque sin pantalla de vista previa (preview) y regresa de inmediato al panel de conteo.
+
+## 4. Stack Tecnológico y Reglas de Código
+- **Lenguaje:** JavaScript puro (.js y .jsx). NO usar TypeScript (.ts/.tsx).
+- **Framework:** React Native con Expo.
+- **Estado Global:** Zustand (`src/store/useHarvestStore.js`).
+- **Base de Datos Offline:** `expo-sqlite` usando exclusivamente la API síncrona moderna (`openDatabaseSync`, `execSync`, `runSync`, `getFirstSync`, `getAllSync`, `withTransactionSync`).
+- **Navegación:** `@react-navigation/native` y `@react-navigation/native-stack`.
+- **Módulos Nativos:** `expo-camera`, `expo-file-system`, `expo-crypto`, `@react-native-community/netinfo`.
+
+## 5. Esquema Relacional SQLite (4 Tablas en agroaudit.db)
+1. `configuracion_sistema`: `id_config` (1), `nivel_auditoria`, `max_fotos_sorpresa`, `prob_grande`, `prob_mediano`, `prob_pequeno`, `tiempo_limite_seg`, `precios_json`, `ultima_actualizacion`.
+2. `ventas`: `id_venta` (UUID), `nombre_comprador`, `fecha_creacion`, `total_racimos`, `monto_total`, `foto_camion_uri`, `estado_sync` ('PENDIENTE', 'SINCRONIZADO', 'ERROR').
+3. `detalle_conteo`: `id_detalle` (UUID), `id_venta` (FK), `producto`, `tamano`, `secuencia_json`, `cantidad_total`, `precio_unitario`, `subtotal`.
+4. `evidencias_auditoria`: `id_evidencia` (UUID), `id_venta` (FK), `producto`, `tamano`, `valor_ingresado`, `foto_uri`, `tiempo_respuesta_seg`, `alerta_sospecha`, `fecha_captura`.
+
+## 6. Arquitectura de Directorios y Estado Actual
+- `src/database/dbInit.js` (Implementado)
+- `src/database/configRepository.js` (Por crear/integrar)
+- `src/database/salesRepository.js` (Por crear/integrar)
+- `src/store/useHarvestStore.js` (Implementado)
+- `src/services/auditEngine.js` (Por crear: lógica de probabilidad ponderada y rachas)
+- `src/services/syncService.js` (Por crear: cola offline con NetInfo)
+- `src/components/CategoryTabs.jsx`, `SizeSelector.jsx`, `SequenceTape.jsx`, `QuickKeypad.jsx` (Implementados)
+- `src/components/SurpriseCameraModal.jsx` (Por crear: cámara de un toque y temporizador)
+- `src/screens/CounterScreen.jsx` (Implementado parcialmente, falta conectar con auditEngine y SurpriseCameraModal)
+- `src/screens/HomeScreen.jsx`, `CheckoutScreen.jsx`, `HistoryScreen.jsx` (Por crear)
+- `src/navigation/AppNavigator.jsx` (Por crear y enlazar en `App.js`)
