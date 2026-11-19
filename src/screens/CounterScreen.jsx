@@ -47,16 +47,16 @@ const CounterScreen = ({ navigation }) => {
       <CategoryTabs />
       <SizeSelector />
       <SequenceTape />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8 }}>
-        <TouchableOpacity onPress={deshacerUltimo} disabled={bloqueoDeshacer} style={{ opacity: bloqueoDeshacer ? 0.5 : 1, backgroundColor: '#ddd', padding: 10, borderRadius: 8 }}>
-          <Text>Deshacer último</Text>
+      <View style={styles.bottomBar}>
+        <TouchableOpacity onPress={deshacerUltimo} disabled={bloqueoDeshacer} style={[styles.undoButton, bloqueoDeshacer && { opacity: 0.5 }]}>
+          <Text style={styles.undoText}>Deshacer último</Text>
         </TouchableOpacity>
       </View>
       <QuickKeypad onTriggerSurprise={onTriggerSurprise} />
 
-      <View style={{ padding: 12 }}>
-        <TouchableOpacity style={[{ backgroundColor: '#006666', padding: 14, borderRadius: 8, alignItems: 'center' }, resumen.totalRacimos === 0 && { opacity: 0.5 }]} disabled={resumen.totalRacimos === 0} onPress={() => navigation.navigate('Checkout')}>
-          <Text style={{ color: '#fff', fontWeight: '800' }}>VER RESUMEN / CERRAR LOTE</Text>
+      <View style={styles.closeContainer}>
+        <TouchableOpacity style={[styles.closeButton, resumen.totalRacimos === 0 && { opacity: 0.5 }]} disabled={resumen.totalRacimos === 0} onPress={() => navigation.navigate('Checkout')}>
+          <Text style={styles.closeButtonText}>VER RESUMEN / CERRAR LOTE</Text>
         </TouchableOpacity>
       </View>
 
@@ -66,3 +66,13 @@ const CounterScreen = ({ navigation }) => {
 };
 
 export default CounterScreen;
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#fff' },
+  bottomBar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 6 },
+  undoButton: { backgroundColor: '#ddd', padding: 10, borderRadius: 8 },
+  undoText: { color: '#000', fontWeight: '600' },
+  closeContainer: { padding: 12 },
+  closeButton: { backgroundColor: '#006666', padding: 14, borderRadius: 8, alignItems: 'center' },
+  closeButtonText: { color: '#fff', fontWeight: '800' }
+});

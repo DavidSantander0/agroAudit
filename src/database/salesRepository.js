@@ -2,9 +2,8 @@ import { getDB } from './dbInit';
 import * as Crypto from 'expo-crypto';
 import configRepository from './configRepository';
 
-const db = getDB();
-
 export const insertVenta = (venta) => {
+  const db = getDB();
   const id = venta.id_venta || venta.id || Crypto.randomUUID();
   const sql = `INSERT INTO ventas (id_venta, nombre_comprador, fecha_creacion, total_racimos, monto_total, foto_camion_uri, estado_sync) VALUES (?,?,?,?,?,?,?)`;
   db.runSync(sql, [
@@ -20,6 +19,7 @@ export const insertVenta = (venta) => {
 };
 
 export const insertDetalle = (detalle) => {
+  const db = getDB();
   const id = detalle.id_detalle || detalle.id || Crypto.randomUUID();
   const sql = `INSERT INTO detalle_conteo (id_detalle, id_venta, producto, tamano, secuencia_json, cantidad_total, precio_unitario, subtotal) VALUES (?,?,?,?,?,?,?,?)`;
   db.runSync(sql, [
@@ -36,6 +36,7 @@ export const insertDetalle = (detalle) => {
 };
 
 export const insertEvidencia = (evidencia) => {
+  const db = getDB();
   const id = evidencia.id_evidencia || evidencia.id || Crypto.randomUUID();
   const sql = `INSERT INTO evidencias_auditoria (id_evidencia, id_venta, producto, tamano, valor_ingresado, foto_uri, tiempo_respuesta_seg, alerta_sospecha, fecha_captura) VALUES (?,?,?,?,?,?,?,?,?)`;
   db.runSync(sql, [
@@ -76,6 +77,7 @@ export const calcularResumenVenta = (conteo) => {
 };
 
 export const guardarVentaCompleta = ({ nombreComprador, conteo, evidenciasTemp = [], fotoCamionUri }) => {
+  const db = getDB();
   const idVenta = Crypto.randomUUID();
   const fecha = new Date().toISOString();
   const resumen = calcularResumenVenta(conteo);
