@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Camera, useCameraPermissions } from 'expo-camera';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 
 const SurpriseCameraModal = ({ visible, tiempoLimiteSeg = 40, mostrarTimer = false, datosToque = {}, onCaptureComplete }) => {
   const [permission, requestPermission] = useCameraPermissions();
@@ -51,7 +51,7 @@ const SurpriseCameraModal = ({ visible, tiempoLimiteSeg = 40, mostrarTimer = fal
   return (
     <Modal visible={visible} transparent animationType="slide">
       <View style={styles.container}>
-        <Camera style={styles.camera} ref={cameraRef} ratio="16:9" />
+        <CameraView style={styles.camera} ref={cameraRef} ratio="16:9" />
         {mostrarTimer && (
           <View style={styles.timerContainer}><Text style={styles.timerText}>{secondsLeft}s</Text></View>
         )}

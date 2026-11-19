@@ -1,15 +1,15 @@
 import  { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { initDB } from './src/database/dbInit';
-import CounterScreen from './src/screens/CounterScreen';
+import AppNavigator from './src/navigation/AppNavigator';
 import { View, ActivityIndicator } from 'react-native';
 
 export default function App() {
   const [dbReady, setDbReady] = useState(false);
 
   useEffect(() => {
-    async function prepare() {
-      await initDB();
+    function prepare() {
+      initDB();
       setDbReady(true);
     }
     prepare();
@@ -25,7 +25,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <CounterScreen />
+      <AppNavigator />
     </SafeAreaProvider>
   );
 }

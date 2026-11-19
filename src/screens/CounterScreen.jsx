@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, TouchableOpacity, Text } from 'react-native';
 import CategoryTabs from '../components/CategoryTabs';
 import SizeSelector from '../components/SizeSelector';
@@ -7,15 +7,29 @@ import QuickKeypad from '../components/QuickKeypad';
 import SurpriseCameraModal from '../components/SurpriseCameraModal';
 import { useHarvestStore } from '../store/useHarvestStore';
 import { handleSurpriseEvidence } from '../services/auditEngine';
+import { getDB } from '../database/dbInit';
+import salesRepository from '../database/salesRepository';
+import configRepository from '../database/configRepository';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-const CounterScreen = () => {
+const CounterScreen = ({ navigation }) => {
   const [modalVisible, setModalVisible] = useState(false);
   const [modalData, setModalData] = useState(null);
-  const tiempoLimite = 40; // default; could leerse desde DB
-  const nivel3 = false; // placeholder: leer desde configRepository si necesario
+  const [tiempoLimite, setTiempoLimite] = useState(40);
+  const [nivel3, setNivel3] = useState(false);
+
+  useEffect(() => {
+    const cfg = configRepository.getConfig();
+    if (cfg) {
+      setTiempoLimite(cfg.tiempo_limite_seg || 40);
+      setNivel3(cfg.nivel_auditoria === 3);
+    }
+  }, []);
 
   const bloqueoDeshacer = useHarvestStore(state => state.bloqueoDeshacer);
+  const deshacerUltimo = useHarvestStore(state => state.deshacerUltimo);
+  const conteo = useHarvestStore(state => state.conteo);
+  const resumen = salesRepository.calcularResumenVenta(conteo);
 
   const onTriggerSurprise = (datosToque) => {
     setModalData(datosToque);
@@ -24,11 +38,9 @@ const CounterScreen = () => {
 
   const onCaptureComplete = ({ foto_uri, tiempo_respuesta_seg, alerta_sospecha }) => {
     // registrar evidencia temporal y bloquear deshacer a través de auditEngine
-    handleSurpriseEvidence({ id_venta: null, producto: modalData.producto, tamano: modalData.tamano, valor_ingresado: modalData.cantidad, foto_uri, tiempo_respuesta_seg, alerta_sospecha });
+    handleSurpriseEvidence({ id_venta: null, producto: modalData?.producto, tamano: modalData?.tamano, valor_ingresado: modalData?.cantidad, foto_uri, tiempo_respuesta_seg, alerta_sospecha });
     setModalVisible(false);
   };
-
-  const deshacerUltimo = useHarvestStore(state => state.deshacerUltimo);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -42,17 +54,15 @@ const CounterScreen = () => {
       </View>
       <QuickKeypad onTriggerSurprise={onTriggerSurprise} />
 
+      <View style={{ padding: 12 }}>
+        <TouchableOpacity style={[{ backgroundColor: '#006666', padding: 14, borderRadius: 8, alignItems: 'center' }, resumen.totalRacimos === 0 && { opacity: 0.5 }]} disabled={resumen.totalRacimos === 0} onPress={() => navigation.navigate('Checkout')}>
+          <Text style={{ color: '#fff', fontWeight: '800' }}>VER RESUMEN / CERRAR LOTE</Text>
+        </TouchableOpacity>
+      </View>
+
       <SurpriseCameraModal visible={modalVisible} tiempoLimiteSeg={tiempoLimite} mostrarTimer={nivel3} datosToque={modalData} onCaptureComplete={onCaptureComplete} />
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    paddingHorizontal: 4,
-  },
-});
 
 export default CounterScreen;

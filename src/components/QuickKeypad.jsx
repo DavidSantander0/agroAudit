@@ -8,12 +8,10 @@ const increments = [1, 2, 3, 5, 10];
 
 const QuickKeypad = ({ onTriggerSurprise }) => {
   const agregarRacimos = useHarvestStore(state => state.agregarRacimos);
-  const registrarTap = useHarvestStore(state => state.registrarTap);
   const bloqueoDeshacer = useHarvestStore(state => state.bloqueoDeshacer);
 
   const handlePress = (value) => {
     agregarRacimos(value);
-    registrarTap(useHarvestStore.getState().tamanoActivo);
 
     // evaluar sorpresa
     try {

@@ -1,10 +1,10 @@
 import { getDB } from './dbInit';
 import * as Crypto from 'expo-crypto';
+import configRepository from './configRepository';
 
 const db = getDB();
 
 export const insertVenta = (venta) => {
-  // venta: { id_venta, nombre_comprador, fecha_creacion, total_racimos, monto_total, foto_camion_uri, estado_sync }
   const id = venta.id_venta || venta.id || Crypto.randomUUID();
   const sql = `INSERT INTO ventas (id_venta, nombre_comprador, fecha_creacion, total_racimos, monto_total, foto_camion_uri, estado_sync) VALUES (?,?,?,?,?,?,?)`;
   db.runSync(sql, [
@@ -20,7 +20,6 @@ export const insertVenta = (venta) => {
 };
 
 export const insertDetalle = (detalle) => {
-  // detalle: { id_detalle, id_venta, producto, tamano, secuencia_json, cantidad_total, precio_unitario, subtotal }
   const id = detalle.id_detalle || detalle.id || Crypto.randomUUID();
   const sql = `INSERT INTO detalle_conteo (id_detalle, id_venta, producto, tamano, secuencia_json, cantidad_total, precio_unitario, subtotal) VALUES (?,?,?,?,?,?,?,?)`;
   db.runSync(sql, [
@@ -37,7 +36,6 @@ export const insertDetalle = (detalle) => {
 };
 
 export const insertEvidencia = (evidencia) => {
-  // evidencia: { id_evidencia, id_venta, producto, tamano, valor_ingresado, foto_uri, tiempo_respuesta_seg, alerta_sospecha, fecha_captura }
   const id = evidencia.id_evidencia || evidencia.id || Crypto.randomUUID();
   const sql = `INSERT INTO evidencias_auditoria (id_evidencia, id_venta, producto, tamano, valor_ingresado, foto_uri, tiempo_respuesta_seg, alerta_sospecha, fecha_captura) VALUES (?,?,?,?,?,?,?,?,?)`;
   db.runSync(sql, [
@@ -54,55 +52,59 @@ export const insertEvidencia = (evidencia) => {
   return id;
 };
 
-/**
- * Inserta venta completa (cabecera, detalle y evidencias) de forma atómica
- * { nombreComprador, conteo, evidenciasTemp, fotoCamionUri }
- */
+export const calcularResumenVenta = (conteo) => {
+  const cfg = configRepository.getConfig();
+  const precios = (cfg && cfg.precios_json) || {};
+
+  const detalles = [];
+  let totalRacimos = 0;
+  let montoTotal = 0;
+
+  Object.entries(conteo).forEach(([producto, sizes]) => {
+    Object.entries(sizes).forEach(([tamano, seq]) => {
+      const cantidad_total = seq.reduce((a, b) => a + b, 0);
+      if (cantidad_total <= 0) return;
+      const precio_unitario = ((precios[producto] && precios[producto][tamano]) || 0);
+      const subtotal = precio_unitario * cantidad_total;
+      detalles.push({ producto, tamano, secuencia: seq, cantidad_total, precio_unitario, subtotal });
+      totalRacimos += cantidad_total;
+      montoTotal += subtotal;
+    });
+  });
+
+  return { detalles, totalRacimos, montoTotal };
+};
+
 export const guardarVentaCompleta = ({ nombreComprador, conteo, evidenciasTemp = [], fotoCamionUri }) => {
   const idVenta = Crypto.randomUUID();
   const fecha = new Date().toISOString();
+  const resumen = calcularResumenVenta(conteo);
 
   db.withTransactionSync(() => {
-    // calcular totales sencillos: total_racimos y monto_total basados en conteo y precios (se asume que caller provee subtotales en detalle si es necesario)
-    // Insert venta
-    const totalRacimos = Object.values(conteo).reduce((sumProd, prod) => {
-      return sumProd + Object.values(prod).reduce((s, arr) => s + arr.reduce((a, v) => a + v, 0), 0);
-    }, 0);
-    const montoTotal = 0; // el cálculo exacto depende de precios; se puede calcular antes de llamar
-
     db.runSync(`INSERT INTO ventas (id_venta, nombre_comprador, fecha_creacion, total_racimos, monto_total, foto_camion_uri, estado_sync) VALUES (?,?,?,?,?,?,?)`, [
       idVenta,
       nombreComprador || '',
       fecha,
-      totalRacimos,
-      montoTotal,
+      resumen.totalRacimos,
+      resumen.montoTotal,
       fotoCamionUri || '',
       'PENDIENTE'
     ]);
 
-    // Insert detalle por cada producto/tamaño
-    Object.entries(conteo).forEach(([producto, sizes]) => {
-      Object.entries(sizes).forEach(([tamano, seq]) => {
-        if (!seq || seq.length === 0) return;
-        const idDetalle = Crypto.randomUUID();
-        const cantidadTotal = seq.reduce((a, b) => a + b, 0);
-        const secuenciaJson = JSON.stringify(seq);
-        const precioUnitario = 0; // requiere lógica adicional basada en precios
-        const subtotal = 0;
-        db.runSync(`INSERT INTO detalle_conteo (id_detalle, id_venta, producto, tamano, secuencia_json, cantidad_total, precio_unitario, subtotal) VALUES (?,?,?,?,?,?,?,?)`, [
-          idDetalle,
-          idVenta,
-          producto,
-          tamano,
-          secuenciaJson,
-          cantidadTotal,
-          precioUnitario,
-          subtotal
-        ]);
-      });
+    resumen.detalles.forEach(d => {
+      const idDetalle = Crypto.randomUUID();
+      db.runSync(`INSERT INTO detalle_conteo (id_detalle, id_venta, producto, tamano, secuencia_json, cantidad_total, precio_unitario, subtotal) VALUES (?,?,?,?,?,?,?,?)`, [
+        idDetalle,
+        idVenta,
+        d.producto,
+        d.tamano,
+        JSON.stringify(d.secuencia || d.secuencia_json || []),
+        d.cantidad_total,
+        d.precio_unitario,
+        d.subtotal
+      ]);
     });
 
-    // Insert evidencias
     evidenciasTemp.forEach(ev => {
       const idEv = ev.id_evidencia || Crypto.randomUUID();
       db.runSync(`INSERT INTO evidencias_auditoria (id_evidencia, id_venta, producto, tamano, valor_ingresado, foto_uri, tiempo_respuesta_seg, alerta_sospecha, fecha_captura) VALUES (?,?,?,?,?,?,?,?,?)`, [
@@ -126,4 +128,6 @@ export default {
   insertVenta,
   insertDetalle,
   insertEvidencia,
+  calcularResumenVenta,
+  guardarVentaCompleta,
 };
