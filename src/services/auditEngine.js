@@ -20,7 +20,6 @@ export const shouldTriggerSurprise = () => {
   const pM = Number(cfg.prob_mediano ?? 0.25);
   const pP = Number(cfg.prob_pequeno ?? 0.45);
 
-  const cat = store.categoriaActiva;
   const tam = store.tamanoActivo; // 'G'|'M'|'P'
 
   const rand = Math.random();
@@ -29,26 +28,16 @@ export const shouldTriggerSurprise = () => {
   if (tam === 'M') threshold = pM;
   if (tam === 'P') threshold = pP;
 
-  // Racha: si las últimas 4 entradas del mismo tamaño fueron M o P, elevar a 0.8
-  // For racha: si hay 4 toques seguidos del mismo tamaño (M o P) en el historial global, subir probabilidad a 0.8
+  // Racha: usar tapsHistory cronológico (últimos 4) y activar si todos son M o P
   let detectRacha = false;
-  if (tam === 'M' || tam === 'P') {
-    // check last 4 global taps for same size
-    const globalSeq = [];
-    Object.values(store.conteo).forEach(prod => {
-      Object.entries(prod).forEach(([size, arr]) => {
-        // append markers for each tap: size
-        arr.forEach(() => globalSeq.push(size));
-      });
-    });
-    const lastGlobal = globalSeq.slice(-4);
-    if (lastGlobal.length === 4 && lastGlobal.every(s => s === tam)) detectRacha = true;
-  }
+  const history = store.tapsHistory || [];
+  const lastGlobal = history.slice(-4);
+  if (lastGlobal.length === 4 && lastGlobal.every(s => s === 'M' || s === 'P')) detectRacha = true;
 
   if (detectRacha) threshold = 0.8;
 
   // Respect max fotos por venta
-  if (store.fotosSorpresaTomadas >= (cfg.max_fotos_sorpresa || 2)) return false;
+  if (store.fotosSorpresaTomadas >= (cfg.max_fotos_sorpresa ?? 2)) return false;
 
   return rand < threshold;
 };
@@ -74,6 +63,8 @@ export const handleSurpriseEvidence = ({ id_venta, producto, tamano, valor_ingre
   useHarvestStore.getState().registrarEvidenciaSorpresa(evidencia);
   // Bloqueo de deshacer
   useHarvestStore.getState().bloquearDeshacer();
+  // Limpiar racha para evitar disparos inmediatos consecutivos
+  useHarvestStore.getState().limpiarRacha();
 
   return evidencia;
 };

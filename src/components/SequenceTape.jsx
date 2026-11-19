@@ -1,6 +1,7 @@
 
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useHarvestStore } from '../store/useHarvestStore';
+import React, { useRef } from 'react';
 
 const SequenceTape = () => {
   const categoriaActiva = useHarvestStore(state => state.categoriaActiva);
@@ -9,8 +10,9 @@ const SequenceTape = () => {
 
   const sequence = conteo[categoriaActiva][tamanoActivo];
 
+  const scrollRef = useRef(null);
   return (
-    <ScrollView horizontal={true} style={styles.scroll} contentContainerStyle={styles.contentContainer} showsHorizontalScrollIndicator={false}>
+    <ScrollView ref={scrollRef} horizontal={true} style={styles.scroll} contentContainerStyle={styles.contentContainer} showsHorizontalScrollIndicator={false} onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}>
       {sequence.length === 0 ? (
         <Text style={styles.emptyText}>No hay racimos agregados</Text>
       ) : (
@@ -32,6 +34,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderBottomWidth: 1,
     borderColor: '#ccc',
+    flexGrow: 0,
   },
   contentContainer: {
     alignItems: 'center',

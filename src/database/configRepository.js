@@ -36,12 +36,11 @@ export const updateConfig = (updates = {}) => {
   const sets = keys.map(k => `${k} = ?`).join(', ');
   const values = keys.map(k => updates[k]);
   try {
-    db.execSync(`BEGIN TRANSACTION;`);
-    db.runSync(`UPDATE ${TABLE} SET ${sets}, ultima_actualizacion = datetime('now') WHERE id_config = 1`, values);
-    db.execSync(`COMMIT;`);
+    db.withTransactionSync(() => {
+      db.runSync(`UPDATE ${TABLE} SET ${sets}, ultima_actualizacion = datetime('now') WHERE id_config = 1`, values);
+    });
     return true;
   } catch (error) {
-    try { db.execSync(`ROLLBACK;`); } catch (e) {}
     console.error('Error actualizando configuración:', error);
     return false;
   }

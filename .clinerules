@@ -10,53 +10,65 @@ Aplicación móvil offline-first para auditar la venta y clasificación de cosec
   - `SEDA`: G=3.0, M=2.0, P=1.0
   - `ORITO`: G=2.0, M=1.0, P=0.5
 - **Modelo de Conteo por Secuencia:** Replicar el cuaderno físico de campo. No se ingresa un total directo; el operario presiona botones de incremento y la app almacena el arreglo cronológico de cada suma (ej. `[2, 10, 3, 1, 3, 1]` = 20 racimos).
+- **Precisión Monetaria:** Redondear subtotales y montos totales a 2 decimales (`Math.round(val * 100) / 100`) antes de persistir y formatear en UI con `$` y `.toFixed(2)`.
 
 ## 2. Reglas Estrictas de Interfaz (UI/UX en Campo)
 - **Cero Teclado Nativo:** Prohibido usar `TextInput` con teclado del sistema operativo en el flujo de conteo.
-- **Botonera y Numpad Propio:** `QuickKeypad.jsx` debe tener botones de incremento directo (`+1`, `+2`, `+3`, `+5`, `+10`) y un botón `[+ Otro]` que abra un Modal con una cuadrícula numérica propia (botones grandes del 0 al 9, Borrar e Ingresar) para registrar cantidades como 4, 6, 12 o 14 racimos.
-- **Ergonomía y Pantallas Pequeñas:** Interfaz de alto contraste para uso bajo luz solar con una sola mano, optimizada para pantallas compactas (ej. Samsung Galaxy J2 Core) evitando desbordamientos o superposiciones.
+- **Botonera y Numpad Propio:** `QuickKeypad.jsx` debe tener botones de incremento directo (`+1`, `+2`, `+3`, `+5`, `+10`) y un botón `[+ Otro]` que abra un Modal con una cuadrícula numérica propia (0 al 9, Borrar, Aceptar y Cancelar; límite de 3 dígitos).
+- **Ergonomía y Pantallas Pequeñas (~5 pulgadas, ej. Samsung Galaxy J2 Core):**
+  - Interfaz de alto contraste para uso bajo luz solar con una sola mano, sin desbordamientos ni superposiciones.
+  - Botoneras en cuadrícula con `flexWrap: 'wrap'` y anchos porcentuales.
+  - `SequenceTape.jsx` debe usar `flexGrow: 0` y auto-scroll (`scrollToEnd`) al crecer el contenido.
+  - `CategoryTabs.jsx` debe usar `numberOfLines={1}` y `adjustsFontSizeToFit` en el texto de pestañas.
+- **Integridad de Estilos y Variables:** Antes de guardar cualquier archivo JSX, verificar que todas las claves `styles.*` y variables referenciadas existan y estén declaradas en ese archivo.
 
-## 3. Motor de Auditoría (Factor Sorpresa y Feature Flags)
+## 3. Motor de Auditoría (Factor Sorpresa, Estado y Feature Flags)
 El comportamiento se rige dinámicamente leyendo la fila `id_config = 1` de la tabla `configuracion_sistema`:
 - **Nivel 1 (`nivel_auditoria = 1` - Demo/Calculadora):** 0% fotos sorpresa durante el conteo. Solo exige 1 foto obligatoria del camión cargado en `CheckoutScreen`.
 - **Nivel 2 (`nivel_auditoria = 2` - Sorpresa Activa):** Evalúa `shouldTriggerSurprise()` tras cada incremento:
   - Probabilidad base: `G` = 5% (`0.05`), `M` = 25% (`0.25`), `P` = 45% (`0.45`).
-  - Heurística de Racha: Si los últimos 4 registros en `tapsHistory` (Zustand) fueron en calibre `M` o `P`, la probabilidad sube al 80% (`0.80`).
-  - Límite duro: Máximo `max_fotos_sorpresa` (por defecto 2) por venta, comparado contra `fotosSorpresaTomadas`.
+  - **Heurística de Racha:** Evaluar exclusivamente `tapsHistory.slice(-4)` en orden cronológico real. Si los 4 últimos registros son `M` o `P` (iguales o combinados), elevar probabilidad a `0.80`. Tras registrar evidencia sorpresa en `handleSurpriseEvidence()`, ejecutar `limpiarRacha()` para evitar disparos consecutivos inmediatos.
+  - **Límite duro:** Comparar `fotosSorpresaTomadas` contra `cfg.max_fotos_sorpresa ?? 2` (usar `??` para permitir el valor `0`).
 - **Nivel 3 (`nivel_auditoria = 3` - Auditoría Estricta):** Activa el temporizador regresivo (`tiempo_limite_seg`, 40s) en `SurpriseCameraModal`. Si llega a 0, cierra el modal registrando `foto_uri: null` y `alerta_sospecha: 1`.
-- **Bloqueo Anti-Fraude (`bloqueoDeshacer`):** Un incremento normal pone `bloqueoDeshacer: false` (permitiendo usar el botón "Deshacer último" si hubo error de dedo). Si el toque dispara `shouldTriggerSurprise()`, se activa `bloqueoDeshacer: true`, deshabilitando el botón de deshacer hasta el siguiente toque normal.
-- **Cámara Instantánea (Zero-Confirmation):** El modal de cámara NO toma la foto sola al abrirse (el operario debe apuntar a los racimos); muestra el visor con un único botón gigante de captura manual y cierra el modal inmediatamente tras disparar, sin vista previa de confirmación.
+- **Bloqueo Anti-Fraude (`bloqueoDeshacer` y `minLengthBloqueado`):**
+  - Al disparar evidencia sorpresa, `bloquearDeshacer()` establece `bloqueoDeshacer: true` y registra la longitud actual de la secuencia en `minLengthBloqueado[`${cat}_${tam}`]`.
+  - Un nuevo incremento en `agregarRacimos()` restablece `bloqueoDeshacer: false`, pero `deshacerUltimo()` debe impedir borrar si `bloqueoDeshacer` es `true`, si `seq.length === 0` o si `seq.length <= (minLengthBloqueado[key] || 0)`.
+  - **PROHIBIDO** restablecer `bloqueoDeshacer` desde `CategoryTabs.jsx` o `SizeSelector.jsx`.
+  - `deshacerUltimo()` debe eliminar de `tapsHistory` la última ocurrencia del calibre activo usando `lastIndexOf(tam)`.
+- **Gestión de Lotes en Zustand (`useHarvestStore.js`):**
+  - `iniciarNuevoLote()`: Limpia `conteo`, `evidenciasTemp`, `tapsHistory`, `fotosSorpresaTomadas`, `bloqueoDeshacer`, `minLengthBloqueado`, `categoriaActiva` (`'MAQUENO'`) y `tamanoActivo` (`'G'`), preservando `clienteActual` (asigna `'Venta General'` si es `null`).
+  - `reiniciarVenta()`: Ejecuta la misma limpieza completa y establece `clienteActual: null`.
+  - `agregarRacimos()` actualiza `tapsHistory` directamente. No crear ni invocar una acción separada `registrarTap()`.
+- **Protección de Salida (`CounterScreen.jsx`):** Interceptar `beforeRemove` leyendo el estado en vivo mediante `useHarvestStore.getState()` para solicitar confirmación solo si existen racimos o evidencias activas (evitando falsas alertas tras `reiniciarVenta()` + `popToTop()` desde Checkout).
+- **Cámara Instantánea (Zero-Confirmation):**
+  - El modal NO dispara la foto automáticamente; exige pulsación manual y cierra inmediatamente sin vista previa.
+  - Soportar prop `allowCancel` (`false` en auditoría sorpresa bloqueando botón Atrás con `onRequestClose={() => {}}`; `true` en Checkout para la foto del camión, reportando `{ foto_uri: null, cancelled: true }` al cancelar).
+  - Prevenir condiciones de carrera con `capturedRef` e `isCapturing` antes de `await takePictureAsync`, deteniendo `timerRef` de inmediato.
 
 ## 4. Reglas Técnicas y de Arquitectura (Obligatorias)
-- **Lenguaje:** JavaScript puro (`.js`, `.jsx`). PROHIBIDO crear o usar archivos TypeScript (`.ts`, `.tsx`).
-- **Navegación Unificada:** Usar EXCLUSIVAMENTE `@react-navigation/native` y `@react-navigation/native-stack` mediante el prop `navigation` (`navigation.navigate(...)`) definido en `src/navigation/AppNavigator.jsx`. **PROHIBIDO importar o usar `expo-router`**.
+- **Lenguaje y Entorno:** JavaScript puro (`.js`, `.jsx`) bajo Expo SDK 58, React 19 y React Native 0.88. PROHIBIDO crear o usar archivos TypeScript (`.ts`, `.tsx`).
+- **Punto de Entrada:** Mantener `App.js` con `A` mayúscula coincidiendo con `index.js` (entorno Linux/Docker sensible a mayúsculas).
+- **Navegación Unificada:** Usar EXCLUSIVAMENTE `@react-navigation/native` y `@react-navigation/native-stack` definidos en `src/navigation/AppNavigator.jsx`. **PROHIBIDO importar o usar `expo-router`**.
 - **Base de Datos (`expo-sqlite`):**
-  - Usar siempre la API síncrona moderna (`openDatabaseSync`, `execSync`, `runSync`, `getFirstSync`, `getAllSync`, `withTransactionSync`).
-  - `getDB()` en `src/database/dbInit.js` debe mantener una instancia Singleton (`let dbInstance = null`).
-  - Usar siempre consultas parametrizadas con `db.runSync(sql, [params])` para `INSERT` y `UPDATE`.
+  - Usar siempre la API síncrona moderna (`openDatabaseSync`, `execSync`, `runSync`, `getFirstSync`, `getAllSync`, `withTransactionSync`). No usar `BEGIN TRANSACTION`/`COMMIT`/`ROLLBACK` manuales.
+  - `getDB()` en `src/database/dbInit.js` mantiene instancia Singleton (`let dbInstance = null`). Invocar `const db = getDB();` **siempre dentro de cada función**, nunca en el nivel superior de un módulo.
+  - No ejecutar consultas síncronas a SQLite directamente durante el renderizado de componentes sin `useMemo` o `useEffect`.
+  - Usar siempre consultas parametrizadas con `db.runSync(sql, [params])`.
 - **Regla Crítica de Claves Foráneas (`PRAGMA foreign_keys = ON`):**
-  - `handleSurpriseEvidence()` en `src/services/auditEngine.js` **NUNCA** debe insertar en SQLite durante el conteo porque `id_venta` aún no existe en la tabla `ventas`. Solo debe guardar la evidencia en memoria RAM dentro de `evidenciasTemp` (Zustand).
-  - La inserción en `ventas`, `detalle_conteo` y `evidencias_auditoria` se ejecuta **únicamente al cerrar el lote** dentro de `guardarVentaCompleta()` en `src/database/salesRepository.js` mediante una transacción atómica `db.withTransactionSync(...)`.
+  - `handleSurpriseEvidence()` en `src/services/auditEngine.js` **NUNCA** debe insertar en SQLite durante el conteo porque `id_venta` aún no existe. Solo guarda en `evidenciasTemp` (Zustand).
+  - La persistencia en `ventas`, `detalle_conteo` y `evidencias_auditoria` se ejecuta **únicamente al cerrar el lote** en `guardarVentaCompleta()` (`src/database/salesRepository.js`) dentro de `db.withTransactionSync(...)`.
 - **API de Cámara (`expo-camera`):**
   - Importar directamente: `import { CameraView, useCameraPermissions } from 'expo-camera';`.
-  - **PROHIBIDO** usar el alias obsoleto `import { Camera as CameraView } from 'expo-camera'`.
+  - **PROHIBIDO** el alias obsoleto `import { Camera as CameraView } from 'expo-camera'`.
+- **Persistencia Offline de Imágenes (`expo-file-system`):**
+  - Para métodos clásicos (`documentDirectory`, `getInfoAsync`, `makeDirectoryAsync`, `moveAsync`, `copyAsync`), importar estrictamente desde `'expo-file-system/legacy'`.
+  - Mover las capturas fuera de caché hacia `${documentDirectory}evidencias/` priorizando `moveAsync` (con fallback a `copyAsync`).
+- **Conectividad (`@react-native-community/netinfo`):** Evaluar estado en línea con `Boolean(state.isConnected) && state.isInternetReachable !== false`.
+- **Ciclo de Renderizado React 19:** Prohibido invocar callbacks que actualicen estado del componente padre dentro de un updater `setState(prev => ...)`. Gestionar expiración de temporizadores mediante `useEffect` y restablecer `secondsLeft` al cerrar el modal.
 - **Generación de IDs:** Usar `Crypto.randomUUID()` de `expo-crypto` de forma síncrona.
-- **Historial de Toques (`tapsHistory`):** `agregarRacimos()` en `useHarvestStore.js` ya registra el tamaño en `tapsHistory`. No duplicar llamadas a `registrarTap()` en los componentes visuales.
 
 ## 5. Esquema Relacional SQLite (`agroaudit.db`)
 1. `configuracion_sistema`: `id_config` (PK, 1), `nivel_auditoria`, `max_fotos_sorpresa`, `prob_grande`, `prob_mediano`, `prob_pequeno`, `tiempo_limite_seg`, `precios_json`, `ultima_actualizacion`.
 2. `ventas`: `id_venta` (PK, UUID), `nombre_comprador`, `fecha_creacion`, `total_racimos`, `monto_total`, `foto_camion_uri`, `estado_sync` ('PENDIENTE', 'SINCRONIZADO', 'ERROR').
 3. `detalle_conteo`: `id_detalle` (PK, UUID), `id_venta` (FK -> ventas), `producto`, `tamano`, `secuencia_json`, `cantidad_total`, `precio_unitario`, `subtotal`.
 4. `evidencias_auditoria`: `id_evidencia` (PK, UUID), `id_venta` (FK -> ventas), `producto`, `tamano`, `valor_ingresado`, `foto_uri`, `tiempo_respuesta_seg`, `alerta_sospecha`, `fecha_captura`.
-
-## 6. Estado de Archivos y Tareas Pendientes
-- `src/database/dbInit.js`: Implementado con Singleton `getDB()` y esquema de 4 tablas.
-- `src/database/configRepository.js`: Implementado (`getConfig`, `updateConfig`).
-- `src/database/salesRepository.js`: Implementado (`calcularResumenVenta`, `guardarVentaCompleta` transaccional, consultas de historial).
-- `src/store/useHarvestStore.js`: Implementado con `conteo`, `tapsHistory`, `bloqueoDeshacer` y `evidenciasTemp`.
-- `src/services/auditEngine.js`: Implementado (`shouldTriggerSurprise`, `handleSurpriseEvidence` en memoria).
-- `src/components/SurpriseCameraModal.jsx`: Creado; verificar importación directa de `CameraView` de `expo-camera`.
-- `src/components/QuickKeypad.jsx`: Creado; falta añadir el botón `[+ Otro]` con Numpad modal propio (sin teclado nativo).
-- `src/screens/CounterScreen.jsx`: Creado; asegurar que tenga el botón inferior para navegar a `Checkout` usando `@react-navigation`.
-- `src/screens/HomeScreen.jsx`, `CheckoutScreen.jsx`, `HistoryScreen.jsx`: Creados; eliminar cualquier rastro de `expo-router`, unificar con `navigation.navigate()`, y en `CheckoutScreen` exigir la foto del camión antes de habilitar el guardado con `clienteActual`.
-- `src/services/syncService.js`: Pendiente de crear e integrar en `HistoryScreen.jsx` con `@react-native-community/netinfo`.

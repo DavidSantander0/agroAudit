@@ -21,7 +21,7 @@ const CategoryTabs = () => {
             style={[styles.tabButton, active && styles.activeTab]}
             onPress={() => setCategory(cat)}
           >
-            <Text style={[styles.tabText, active && styles.activeTabText]}>{cat}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, active && styles.activeTabText]}>{cat}</Text>
           </TouchableOpacity>
         );
       })}

@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, StyleSheet, TouchableOpacity, Text } from 'react-native';
+import { Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import CategoryTabs from '../components/CategoryTabs';
 import SizeSelector from '../components/SizeSelector';
 import SequenceTape from '../components/SequenceTape';
@@ -7,10 +9,7 @@ import QuickKeypad from '../components/QuickKeypad';
 import SurpriseCameraModal from '../components/SurpriseCameraModal';
 import { useHarvestStore } from '../store/useHarvestStore';
 import { handleSurpriseEvidence } from '../services/auditEngine';
-import { getDB } from '../database/dbInit';
-import salesRepository from '../database/salesRepository';
 import configRepository from '../database/configRepository';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 const CounterScreen = ({ navigation }) => {
   const [modalVisible, setModalVisible] = useState(false);
@@ -29,7 +28,23 @@ const CounterScreen = ({ navigation }) => {
   const bloqueoDeshacer = useHarvestStore(state => state.bloqueoDeshacer);
   const deshacerUltimo = useHarvestStore(state => state.deshacerUltimo);
   const conteo = useHarvestStore(state => state.conteo);
-  const resumen = salesRepository.calcularResumenVenta(conteo);
+  const categoriaActiva = useHarvestStore(state => state.categoriaActiva);
+  const tamanoActivo = useHarvestStore(state => state.tamanoActivo);
+  const minLengthBloqueado = useHarvestStore(state => state.minLengthBloqueado);
+
+  const seqActual = (conteo[categoriaActiva] && conteo[categoriaActiva][tamanoActivo]) || [];
+  const minBloqueado = (minLengthBloqueado && minLengthBloqueado[`${categoriaActiva}_${tamanoActivo}`]) || 0;
+  const deshacerDeshabilitado = bloqueoDeshacer || seqActual.length === 0 || seqActual.length <= minBloqueado;
+
+  const totalRacimos = useMemo(() => {
+    let total = 0;
+    Object.values(conteo).forEach(sizes => {
+      Object.values(sizes).forEach(seq => {
+        for (let i = 0; i < seq.length; i++) total += seq[i];
+      });
+    });
+    return total;
+  }, [conteo]);
 
   const onTriggerSurprise = (datosToque) => {
     setModalData(datosToque);
@@ -37,30 +52,73 @@ const CounterScreen = ({ navigation }) => {
   };
 
   const onCaptureComplete = ({ foto_uri, tiempo_respuesta_seg, alerta_sospecha }) => {
-    // registrar evidencia temporal y bloquear deshacer a través de auditEngine
-    handleSurpriseEvidence({ id_venta: null, producto: modalData?.producto, tamano: modalData?.tamano, valor_ingresado: modalData?.cantidad, foto_uri, tiempo_respuesta_seg, alerta_sospecha });
+    handleSurpriseEvidence({
+      id_venta: null,
+      producto: modalData?.producto,
+      tamano: modalData?.tamano,
+      valor_ingresado: modalData?.cantidad,
+      foto_uri,
+      tiempo_respuesta_seg,
+      alerta_sospecha,
+    });
     setModalVisible(false);
   };
 
+  useEffect(() => {
+    const beforeRemove = (e) => {
+      const state = useHarvestStore.getState();
+      // compute live totals from store to avoid stale closure values
+      let liveTotal = 0;
+      const conteoLive = state.conteo || {};
+      Object.values(conteoLive).forEach(sizes => { Object.values(sizes).forEach(seq => { for (let i = 0; i < seq.length; i++) liveTotal += seq[i]; }); });
+      const evidenciasCount = (state.evidenciasTemp && state.evidenciasTemp.length) || 0;
+
+      if (liveTotal > 0 || evidenciasCount > 0) {
+        e.preventDefault();
+        Alert.alert('Confirmar', 'Salir cancelará el lote actual. ¿Deseas continuar?', [
+          { text: 'No', style: 'cancel', onPress: () => {} },
+          { text: 'Sí', style: 'destructive', onPress: () => navigation.dispatch(e.data.action) }
+        ]);
+      }
+    };
+
+    const unsub = navigation.addListener('beforeRemove', beforeRemove);
+    return () => { if (unsub) unsub(); };
+  }, [navigation]);
+
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
       <CategoryTabs />
       <SizeSelector />
       <SequenceTape />
       <View style={styles.bottomBar}>
-        <TouchableOpacity onPress={deshacerUltimo} disabled={bloqueoDeshacer} style={[styles.undoButton, bloqueoDeshacer && { opacity: 0.5 }]}>
+        <TouchableOpacity
+          onPress={deshacerUltimo}
+          disabled={deshacerDeshabilitado}
+          style={[styles.undoButton, deshacerDeshabilitado && { opacity: 0.5 }]}
+        >
           <Text style={styles.undoText}>Deshacer último</Text>
         </TouchableOpacity>
       </View>
       <QuickKeypad onTriggerSurprise={onTriggerSurprise} />
 
       <View style={styles.closeContainer}>
-        <TouchableOpacity style={[styles.closeButton, resumen.totalRacimos === 0 && { opacity: 0.5 }]} disabled={resumen.totalRacimos === 0} onPress={() => navigation.navigate('Checkout')}>
-          <Text style={styles.closeButtonText}>VER RESUMEN / CERRAR LOTE</Text>
+        <TouchableOpacity
+          style={[styles.closeButton, totalRacimos === 0 && { opacity: 0.5 }]}
+          disabled={totalRacimos === 0}
+          onPress={() => navigation.navigate('Checkout')}
+        >
+          <Text style={styles.closeButtonText}>VER RESUMEN / CERRAR LOTE ({totalRacimos})</Text>
         </TouchableOpacity>
       </View>
 
-      <SurpriseCameraModal visible={modalVisible} tiempoLimiteSeg={tiempoLimite} mostrarTimer={nivel3} datosToque={modalData} onCaptureComplete={onCaptureComplete} />
+      <SurpriseCameraModal
+        visible={modalVisible}
+        tiempoLimiteSeg={tiempoLimite}
+        mostrarTimer={nivel3}
+        datosToque={modalData}
+        onCaptureComplete={onCaptureComplete}
+      />
     </SafeAreaView>
   );
 };
@@ -74,5 +132,5 @@ const styles = StyleSheet.create({
   undoText: { color: '#000', fontWeight: '600' },
   closeContainer: { padding: 12 },
   closeButton: { backgroundColor: '#006666', padding: 14, borderRadius: 8, alignItems: 'center' },
-  closeButtonText: { color: '#fff', fontWeight: '800' }
+  closeButtonText: { color: '#fff', fontWeight: '800' },
 });

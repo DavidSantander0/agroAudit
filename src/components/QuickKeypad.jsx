@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
 import { useHarvestStore } from '../store/useHarvestStore';
@@ -8,18 +7,22 @@ const increments = [1, 2, 3, 5, 10];
 
 const QuickKeypad = ({ onTriggerSurprise }) => {
   const agregarRacimos = useHarvestStore(state => state.agregarRacimos);
-  const bloqueoDeshacer = useHarvestStore(state => state.bloqueoDeshacer);
   const [modalVisible, setModalVisible] = React.useState(false);
   const [inputValue, setInputValue] = React.useState('');
 
   const handlePress = (value) => {
     agregarRacimos(value);
 
-    // evaluar sorpresa
     try {
       if (shouldTriggerSurprise()) {
-        // notificar al padre para abrir modal
-        if (onTriggerSurprise) onTriggerSurprise({ producto: useHarvestStore.getState().categoriaActiva, tamano: useHarvestStore.getState().tamanoActivo, cantidad: value });
+        if (onTriggerSurprise) {
+          const { categoriaActiva, tamanoActivo } = useHarvestStore.getState();
+          onTriggerSurprise({
+            producto: categoriaActiva,
+            tamano: tamanoActivo,
+            cantidad: value,
+          });
+        }
       }
     } catch (err) {
       console.error('Error evaluando sorpresa:', err);
@@ -31,6 +34,11 @@ const QuickKeypad = ({ onTriggerSurprise }) => {
     setModalVisible(true);
   };
 
+  const closeOther = () => {
+    setInputValue('');
+    setModalVisible(false);
+  };
+
   const onNumpadPress = (key) => {
     if (key === 'DEL') {
       setInputValue(prev => prev.slice(0, -1));
@@ -39,11 +47,13 @@ const QuickKeypad = ({ onTriggerSurprise }) => {
     if (key === 'OK') {
       const n = parseInt(inputValue || '0', 10);
       if (n > 0) handlePress(n);
-      setInputValue('');
-      setModalVisible(false);
+      closeOther();
       return;
     }
-    setInputValue(prev => (prev + key).replace(/^0+/, '') );
+    setInputValue(prev => {
+      if (prev.length >= 3) return prev;
+      return (prev + key).replace(/^0+/, '');
+    });
   };
 
   return (
@@ -51,9 +61,8 @@ const QuickKeypad = ({ onTriggerSurprise }) => {
       {increments.map(value => (
         <TouchableOpacity
           key={value}
-          style={[styles.button, bloqueoDeshacer && { opacity: 0.7 }]}
+          style={styles.button}
           onPress={() => handlePress(value)}
-          disabled={false}
         >
           <Text style={styles.text}>+{value}</Text>
         </TouchableOpacity>
@@ -62,17 +71,35 @@ const QuickKeypad = ({ onTriggerSurprise }) => {
         <Text style={styles.text}>+ Otro</Text>
       </TouchableOpacity>
 
-      <Modal transparent visible={modalVisible} animationType="fade">
+      <Modal transparent visible={modalVisible} animationType="fade" onRequestClose={closeOther}>
         <View style={modalStyles.overlay}>
           <View style={modalStyles.modal}>
             <Text style={modalStyles.display}>{inputValue === '' ? '0' : inputValue}</Text>
             <View style={modalStyles.grid}>
-              {['1','2','3','4','5','6','7','8','9','0','DEL','OK'].map(k => (
-                <TouchableOpacity key={k} style={modalStyles.key} onPress={() => onNumpadPress(k)}>
-                  <Text style={modalStyles.keyText}>{k === 'DEL' ? 'Borrar' : k === 'OK' ? 'Aceptar' : k}</Text>
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'DEL', 'OK'].map(k => (
+                <TouchableOpacity
+                  key={k}
+                  style={[
+                    modalStyles.key,
+                    k === 'OK' && modalStyles.okKey,
+                    k === 'DEL' && modalStyles.delKey,
+                  ]}
+                  onPress={() => onNumpadPress(k)}
+                >
+                  <Text
+                    style={[
+                      modalStyles.keyText,
+                      (k === 'OK' || k === 'DEL') && { color: '#fff' },
+                    ]}
+                  >
+                    {k === 'DEL' ? 'Borrar' : k === 'OK' ? 'Aceptar' : k}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </View>
+            <TouchableOpacity style={modalStyles.cancelBtn} onPress={closeOther}>
+              <Text style={modalStyles.cancelText}>Cancelar</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -104,12 +131,24 @@ const styles = StyleSheet.create({
 });
 
 const modalStyles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center' },
-  modal: { width: '90%', backgroundColor: '#fff', borderRadius: 12, padding: 16, alignItems: 'center' },
-  display: { fontSize: 48, fontWeight: '800', marginBottom: 12 },
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center' },
+  modal: { width: '90%', backgroundColor: '#fff', borderRadius: 12, padding: 14, alignItems: 'center' },
+  display: { fontSize: 40, fontWeight: '800', marginBottom: 10, color: '#111' },
   grid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  key: { width: '30%', aspectRatio: 1, marginVertical: 8, backgroundColor: '#eee', borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
-  keyText: { fontSize: 20, fontWeight: '700' }
+  key: {
+    width: '31%',
+    paddingVertical: 14,
+    marginVertical: 5,
+    backgroundColor: '#e0e0e0',
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  okKey: { backgroundColor: '#008080' },
+  delKey: { backgroundColor: '#c62828' },
+  keyText: { fontSize: 18, fontWeight: '700', color: '#111' },
+  cancelBtn: { marginTop: 8, paddingVertical: 10, width: '100%', alignItems: 'center' },
+  cancelText: { fontSize: 16, fontWeight: '700', color: '#555' },
 });
 
 export default QuickKeypad;

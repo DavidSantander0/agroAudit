@@ -69,17 +69,17 @@ export const initDB = () => {
       );
 
       -- Insertar configuración inicial semilla (Precios por defecto) si está vacía
-      INSERT OR IGNORE INTO configuracion_sistema (
-          id_config, 
-          nivel_auditoria, 
-          precios_json, 
-          ultima_actualizacion
-      ) VALUES (
-          1, 
-          1, 
-          '{"MAQUENO":{"G":5.0,"M":3.5,"P":2.0},"VERDE":{"G":4.0,"M":2.5,"P":1.5},"SEDA":{"G":3.0,"M":2.0,"P":1.0},"ORITO":{"G":2.5,"M":1.5,"P":0.5}}', 
-          datetime('now')
-      );
+       INSERT OR IGNORE INTO configuracion_sistema (
+           id_config, 
+           nivel_auditoria, 
+           precios_json, 
+           ultima_actualizacion
+       ) VALUES (
+           1, 
+           1, 
+           '{"MAQUENO":{"G":9.0,"M":5.0,"P":2.0},"VERDE":{"G":3.0,"M":1.5,"P":0.5},"SEDA":{"G":3.0,"M":2.0,"P":1.0},"ORITO":{"G":2.0,"M":1.0,"P":0.5}}', 
+           datetime('now')
+       );
     `);
 
     console.log("✅ Base de datos AgroAudit inicializada correctamente.");

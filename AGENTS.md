@@ -27,6 +27,9 @@ Run lint and typecheck before declaring any task done.
 
 - Use **@react-navigation/native** and **@react-navigation/native-stack** for navigation. Define your Stack navigator in `src/navigation/AppNavigator.jsx` and navigate using the `navigation` prop (`navigation.navigate('ScreenName')`). Keep non-route code (components, hooks, utils) outside `src/navigation/`.
 - Docs: https://reactnavigation.org/docs/getting-started
+ - Use **@react-navigation/native** and **@react-navigation/native-stack** for navigation. Define your Stack navigator in `src/navigation/AppNavigator.jsx` and navigate using the `navigation` prop (`navigation.navigate('ScreenName')`). Keep non-route code (components, hooks, utils) outside `src/navigation/`.
+ - For file storage, prefer the `expo-file-system/legacy` API (documentDirectory, copyAsync, moveAsync, getInfoAsync, makeDirectoryAsync) for SDK 58 compatibility, or the modern root export (File, Directory, Paths) if available. When in doubt, import `expo-file-system/legacy` to access the classic functions used across the codebase.
+ - Docs: https://reactnavigation.org/docs/getting-started
 
 ## Building with EAS
 
