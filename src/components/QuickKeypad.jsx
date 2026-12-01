@@ -14,7 +14,7 @@ const QuickKeypad = ({ onTriggerSurprise }) => {
     agregarRacimos(value);
 
     try {
-      if (shouldTriggerSurprise()) {
+      if (shouldTriggerSurprise(value)) {
         if (onTriggerSurprise) {
           const { categoriaActiva, tamanoActivo } = useHarvestStore.getState();
           onTriggerSurprise({

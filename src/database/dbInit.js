@@ -21,10 +21,10 @@ export const initDB = () => {
       CREATE TABLE IF NOT EXISTS configuracion_sistema (
           id_config INTEGER PRIMARY KEY CHECK (id_config = 1),
           nivel_auditoria INTEGER DEFAULT 1,
-          max_fotos_sorpresa INTEGER DEFAULT 2,
-          prob_grande REAL DEFAULT 0.05,
-          prob_mediano REAL DEFAULT 0.25,
-          prob_pequeno REAL DEFAULT 0.45,
+          max_fotos_sorpresa INTEGER DEFAULT 3,
+          prob_grande REAL DEFAULT 0.02,
+          prob_mediano REAL DEFAULT 0.08,
+          prob_pequeno REAL DEFAULT 0.15,
           tiempo_limite_seg INTEGER DEFAULT 40,
           precios_json TEXT NOT NULL,
           ultima_actualizacion TEXT
@@ -82,9 +82,28 @@ export const initDB = () => {
        );
     `);
 
-    console.log("✅ Base de datos AgroAudit inicializada correctamente.");
+    // Migración segura: actualizar valores semilla antiguos a los nuevos si coinciden exactamente
+    try {
+      db.execSync(`
+        UPDATE configuracion_sistema
+        SET max_fotos_sorpresa = 3,
+            prob_grande = 0.02,
+            prob_mediano = 0.08,
+            prob_pequeno = 0.15,
+            ultima_actualizacion = datetime('now')
+        WHERE id_config = 1
+          AND max_fotos_sorpresa = 2
+          AND prob_grande = 0.05
+          AND prob_mediano = 0.25
+          AND prob_pequeno = 0.45;
+      `);
+    } catch (mErr) {
+      console.warn('Migración de configuracion_sistema no aplicada:', mErr);
+    }
+
+    console.log(" Base de datos AgroAudit inicializada correctamente.");
   } catch (error) {
-    console.error("❌ Error inicializando la base de datos:", error);
+    console.error(" Error inicializando la base de datos:", error);
   }
 };
 

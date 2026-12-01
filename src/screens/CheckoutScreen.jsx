@@ -15,9 +15,13 @@ const CheckoutScreen = ({ navigation }) => {
   const resumen = useMemo(() => salesRepository.calcularResumenVenta(conteo), [conteo]);
 
   const onCaptureComplete = ({ foto_uri, cancelled } = {}) => {
-    setFotoCamionUri(foto_uri);
     setModalVisible(false);
-    return { foto_uri, cancelled };
+    if (cancelled) return;
+    if (foto_uri) {
+      setFotoCamionUri(foto_uri);
+    } else {
+      Alert.alert('Captura fallida', 'No se tomó la foto del camión.');
+    }
   };
 
   const confirmar = () => {
@@ -57,13 +61,7 @@ const CheckoutScreen = ({ navigation }) => {
         <Text style={{ color: '#fff' }}>{isSaving ? 'Guardando...' : 'CONFIRMAR Y GUARDAR VENTA'}</Text>
       </TouchableOpacity>
 
-      <SurpriseCameraModal visible={modalVisible} tiempoLimiteSeg={40} mostrarTimer={false} datosToque={{}} onCaptureComplete={(res) => {
-        const result = res || {};
-        onCaptureComplete(result);
-        if (!result.cancelled && !result.foto_uri) {
-          Alert.alert('Captura fallida', 'No se tomó la foto del camión.');
-        }
-      }} allowCancel={true} />
+      <SurpriseCameraModal visible={modalVisible} tiempoLimiteSeg={40} mostrarTimer={false} datosToque={{}} onCaptureComplete={(res) => onCaptureComplete(res || {})} allowCancel={true} />
     </ScrollView>
   );
 };

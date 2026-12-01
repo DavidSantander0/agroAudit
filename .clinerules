@@ -26,9 +26,15 @@ Aplicación móvil offline-first para auditar la venta y clasificación de cosec
 El comportamiento se rige dinámicamente leyendo la fila `id_config = 1` de la tabla `configuracion_sistema`:
 - **Nivel 1 (`nivel_auditoria = 1` - Demo/Calculadora):** 0% fotos sorpresa durante el conteo. Solo exige 1 foto obligatoria del camión cargado en `CheckoutScreen`.
 - **Nivel 2 (`nivel_auditoria = 2` - Sorpresa Activa):** Evalúa `shouldTriggerSurprise()` tras cada incremento:
-  - Probabilidad base: `G` = 5% (`0.05`), `M` = 25% (`0.25`), `P` = 45% (`0.45`).
-  - **Heurística de Racha:** Evaluar exclusivamente `tapsHistory.slice(-4)` en orden cronológico real. Si los 4 últimos registros son `M` o `P` (iguales o combinados), elevar probabilidad a `0.80`. Tras registrar evidencia sorpresa en `handleSurpriseEvidence()`, ejecutar `limpiarRacha()` para evitar disparos consecutivos inmediatos.
-  - **Límite duro:** Comparar `fotosSorpresaTomadas` contra `cfg.max_fotos_sorpresa ?? 2` (usar `??` para permitir el valor `0`).
+ - **Nivel 2 (`nivel_auditoria = 2` - Sorpresa Activa):** Evalúa `shouldTriggerSurprise()` tras cada incremento:
+  - Probabilidad base calibrada: `G` = 2% (`0.02`), `M` = 8% (`0.08`), `P` = 15% (`0.15`).
+  - **Tope dinámico de fotos por lote:** el tope se selecciona aleatoriamente entre 2 y `cfg.max_fotos_sorpresa` (valor por defecto 3). El límite efectivo por lote será 2–3 conforme a esta selección y se guarda en estado (`limiteFotosLote`).
+  - **Calentamiento inicial:** durante los primeros 2 toques no se disparará sorpresa salvo si el volumen del toque es >=10 y el calibre es M o P.
+  - **Enfriamiento tras foto previa:** después de una foto sorpresa el sistema impone un cooldown aleatorio de toques (5–8). Además, si han pasado menos de 30s desde la última foto y los toques desde la última foto son menores que `cooldownToquesActual + 3`, no se disparará.
+  - **Factor de volumen:** toques pequeños reducen la probabilidad (<=2 => 0.7x), rangos medios mantienen (<=5 => 1.0x), y mayor volumen la incrementa (<=9 => 1.4x, >=10 => 1.8x).
+  - **Presión progresiva:** por cada toque por encima del cooldown se aplica un incremento pequeño en la probabilidad: para M/P hasta 0.25 (0.03 por toques excedentes), para G hasta 0.08 (0.01 por exceso).
+  - **Bono de racha:** si los últimos 4 toques (`tapsHistory.slice(-4)`) son todos M o P, se agrega un bono de 0.20.
+  - **Techo combinado:** la probabilidad final se limita a un máximo de 0.65.
 - **Nivel 3 (`nivel_auditoria = 3` - Auditoría Estricta):** Activa el temporizador regresivo (`tiempo_limite_seg`, 40s) en `SurpriseCameraModal`. Si llega a 0, cierra el modal registrando `foto_uri: null` y `alerta_sospecha: 1`.
 - **Bloqueo Anti-Fraude (`bloqueoDeshacer` y `minLengthBloqueado`):**
   - Al disparar evidencia sorpresa, `bloquearDeshacer()` establece `bloqueoDeshacer: true` y registra la longitud actual de la secuencia en `minLengthBloqueado[`${cat}_${tam}`]`.

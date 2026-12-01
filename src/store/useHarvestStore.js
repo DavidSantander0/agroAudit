@@ -5,6 +5,11 @@ export const useHarvestStore = create((set, get) => ({
   categoriaActiva: 'MAQUENO', // MAQUENO, VERDE, SEDA, ORITO
   tamanoActivo: 'G',          // G, M, P
   fotosSorpresaTomadas: 0,
+  toquesTotales: 0,
+  toquesDesdeUltimaFoto: 0,
+  timestampUltimaFoto: null,
+  cooldownToquesActual: 0,
+  limiteFotosLote: null,
   bloqueoDeshacer: false,
   // mapa para bloquear deshacer por producto_tamano -> longitud minima permitida
   minLengthBloqueado: {},
@@ -37,8 +42,13 @@ export const useHarvestStore = create((set, get) => ({
   // Registrar evidencia sorpresa en memoria temporal y contarla
   registrarEvidenciaSorpresa: (evidencia) => set((state) => ({
     evidenciasTemp: [...state.evidenciasTemp, evidencia],
-    fotosSorpresaTomadas: state.fotosSorpresaTomadas + 1
+    fotosSorpresaTomadas: state.fotosSorpresaTomadas + 1,
+    toquesDesdeUltimaFoto: 0,
+    timestampUltimaFoto: Date.now(),
+    cooldownToquesActual: Math.floor(Math.random() * 4) + 5
   })),
+
+  setLimiteFotosLote: (limite) => set({ limiteFotosLote: limite }),
 
   // Deshacer último toque (si no hay bloqueo o no se ha alcanzado el minLength bloqueado)
   deshacerUltimo: () => set((state) => {
@@ -55,11 +65,13 @@ export const useHarvestStore = create((set, get) => ({
     if (lastIdx !== -1) history.splice(lastIdx, 1);
     return {
       conteo: { ...state.conteo, [cat]: { ...state.conteo[cat], [tam]: nueva } },
-      tapsHistory: history
+      tapsHistory: history,
+      toquesTotales: Math.max(0, state.toquesTotales - 1),
+      toquesDesdeUltimaFoto: Math.max(0, state.toquesDesdeUltimaFoto - 1)
     };
   }),
 
-  agregarRacimos: (cantidad) => set((state) => {
+ agregarRacimos: (cantidad) => set((state) => {
     const cat = state.categoriaActiva;
     const tam = state.tamanoActivo;
     const nuevaSecuencia = [...state.conteo[cat][tam], cantidad];
@@ -69,7 +81,9 @@ export const useHarvestStore = create((set, get) => ({
         [cat]: { ...state.conteo[cat], [tam]: nuevaSecuencia }
       },
       tapsHistory: [...state.tapsHistory, tam].slice(-100),
-      bloqueoDeshacer: false
+      bloqueoDeshacer: false,
+      toquesTotales: (state.toquesTotales || 0) + 1,
+      toquesDesdeUltimaFoto: (state.toquesDesdeUltimaFoto || 0) + 1
     };
   }),
 
@@ -85,6 +99,11 @@ export const useHarvestStore = create((set, get) => ({
     minLengthBloqueado: {},
     categoriaActiva: 'MAQUENO',
     tamanoActivo: 'G',
+    toquesTotales: 0,
+    toquesDesdeUltimaFoto: 0,
+    timestampUltimaFoto: null,
+    cooldownToquesActual: 0,
+    limiteFotosLote: null,
     conteo: {
       MAQUENO: { G: [], M: [], P: [] },
       VERDE:   { G: [], M: [], P: [] },
@@ -102,6 +121,11 @@ export const useHarvestStore = create((set, get) => ({
     minLengthBloqueado: {},
     categoriaActiva: 'MAQUENO',
     tamanoActivo: 'G',
+    toquesTotales: 0,
+    toquesDesdeUltimaFoto: 0,
+    timestampUltimaFoto: null,
+    cooldownToquesActual: 0,
+    limiteFotosLote: null,
     conteo: {
       MAQUENO: { G: [], M: [], P: [] },
       VERDE:   { G: [], M: [], P: [] },

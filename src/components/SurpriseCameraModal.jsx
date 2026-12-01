@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as FileSystem from 'expo-file-system/legacy';
 
@@ -136,7 +136,7 @@ const SurpriseCameraModal = ({ visible, tiempoLimiteSeg = 40, mostrarTimer = fal
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={() => { if (allowCancel) onCaptureComplete({ foto_uri: null, tiempo_respuesta_seg: 0, alerta_sospecha: 1 }); }}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={() => { if (allowCancel) onCaptureComplete({ foto_uri: null, cancelled: true }); }}>
       <View style={styles.container}>
         <View style={styles.headerInfo}>
           <Text style={styles.headerText}>{datosToque && datosToque.producto ? `${datosToque.producto} ${datosToque.tamano} x ${datosToque.cantidad}` : 'Foto obligatoria del camión'}</Text>
