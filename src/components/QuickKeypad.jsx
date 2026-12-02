@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
 import { useHarvestStore } from '../store/useHarvestStore';
 import { shouldTriggerSurprise } from '../services/auditEngine';
 
-const increments = [1, 2, 3, 5, 10];
+const increments = [1, 2, 3, 4, 5];
 
 const QuickKeypad = ({ onTriggerSurprise }) => {
   const agregarRacimos = useHarvestStore(state => state.agregarRacimos);
@@ -14,7 +14,11 @@ const QuickKeypad = ({ onTriggerSurprise }) => {
     agregarRacimos(value);
 
     try {
-      if (shouldTriggerSurprise(value)) {
+      if (shouldTriggerSurprise({
+        categoria: useHarvestStore.getState().categoriaActiva,
+        tamano: useHarvestStore.getState().tamanoActivo,
+        valor: value,
+      })) {
         if (onTriggerSurprise) {
           const { categoriaActiva, tamanoActivo } = useHarvestStore.getState();
           onTriggerSurprise({
@@ -68,7 +72,7 @@ const QuickKeypad = ({ onTriggerSurprise }) => {
         </TouchableOpacity>
       ))}
       <TouchableOpacity style={[styles.button, { backgroundColor: '#444' }]} onPress={openOther}>
-        <Text style={styles.text}>+ Otro</Text>
+        <Text style={styles.text}>[+ Otro]</Text>
       </TouchableOpacity>
 
       <Modal transparent visible={modalVisible} animationType="fade" onRequestClose={closeOther}>
@@ -110,17 +114,18 @@ const QuickKeypad = ({ onTriggerSurprise }) => {
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    justifyContent: 'space-between',
     paddingVertical: 5,
     backgroundColor: '#eee',
     flexWrap: 'wrap',
+    paddingHorizontal: 6,
   },
   button: {
-    width: '30%',
+    width: '31%',
     marginVertical: 6,
     backgroundColor: '#008080',
     borderRadius: 8,
-    paddingVertical: 18,
+    paddingVertical: 14,
     alignItems: 'center',
   },
   text: {

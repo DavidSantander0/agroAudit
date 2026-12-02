@@ -1,57 +1,90 @@
 import React from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
-import { getDB } from '../database/dbInit';
-import syncService from '../services/syncService';
-import { useState } from 'react';
+import salesRepository from '../database/salesRepository';
+import { syncPendingSales, subscribeSyncCompleted } from '../services/syncService';
 
-const HistoryScreen = ({ navigation }) => {
-  const [ventas, setVentas] = useState([]);
+const HistoryScreen = ({ navigation, route }) => {
+  const isAdmin = Boolean(route?.params?.isAdmin);
+  const [ventas, setVentas] = React.useState([]);
+  const [syncing, setSyncing] = React.useState(false);
 
-  const load = () => {
+  const load = React.useCallback(() => {
     try {
-      const db = getDB();
-      const rows = db.getAllSync(`SELECT v.*, (SELECT COUNT(*) FROM evidencias_auditoria e WHERE e.id_venta = v.id_venta) as evidencias_count, (SELECT SUM(CASE WHEN e.alerta_sospecha = 1 THEN 1 ELSE 0 END) FROM evidencias_auditoria e WHERE e.id_venta = v.id_venta) as alertas_count FROM ventas v ORDER BY fecha_creacion DESC`, []);
-      // format fields
-      const formatted = rows.map(r => ({
+      const rows = salesRepository.getVentas();
+      setVentas((rows || []).map((r) => ({
         ...r,
-        monto_total: Number(r.monto_total),
-        fecha_creacion: new Date(r.fecha_creacion).toLocaleString(),
-      }));
-      setVentas(formatted);
-    } catch (err) { console.error(err); }
-  };
+        monto_total: Number(r.monto_total ?? r.montoTotal ?? 0),
+        fecha_local: new Date(r.fecha_creacion).toLocaleString(),
+      })));
+    } catch (err) {
+      console.error(err);
+    }
+  }, []);
 
-  React.useEffect(() => { load(); }, []);
+  React.useEffect(() => {
+    load();
+    const unsub = navigation.addListener('focus', load);
+    const unsubSync = subscribeSyncCompleted(() => {
+      load();
+    });
+    return () => {
+      if (typeof unsub === 'function') unsub();
+      if (typeof unsubSync === 'function') unsubSync();
+    };
+  }, [navigation, load]);
 
   const onSync = async () => {
-    const ok = await syncService.syncPending();
+    setSyncing(true);
+    const result = await syncPendingSales();
     load();
-    Alert.alert('Sincronización', ok ? 'Sincronización completada' : 'Error al sincronizar');
+    setSyncing(false);
+    if (result.offline) {
+      Alert.alert('Sincronización', 'Sin conexión');
+      return;
+    }
+    Alert.alert('Sincronización', `Sincronizadas: ${result.synced}\nErrores: ${result.errors}`);
   };
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>Historial de Ventas</Text>
-      <TouchableOpacity style={{ backgroundColor: '#008080', padding: 10, borderRadius: 8, marginBottom: 12 }} onPress={onSync}><Text style={{ color: '#fff' }}>Sincronizar pendientes</Text></TouchableOpacity>
+      {isAdmin && (
+        <TouchableOpacity style={styles.syncBtn} onPress={onSync} disabled={syncing}>
+          <Text style={styles.syncText}>{syncing ? 'Sincronizando...' : 'Sincronizar pendientes'}</Text>
+        </TouchableOpacity>
+      )}
       {ventas.length === 0 ? (
         <View style={{ padding: 12 }}><Text style={{ color: '#666' }}>No hay ventas registradas.</Text></View>
-      ) : (ventas.map(v => (
-        <View key={v.id_venta} style={styles.item}>
-          <Text style={styles.buyer}>{v.nombre_comprador}</Text>
-          <Text>{v.fecha_creacion}</Text>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-            <Text>Racimos: {v.total_racimos}</Text>
-            <Text>Monto: ${v.monto_total.toFixed(2)}</Text>
-            <Text>Evidencias: {v.evidencias_count}</Text>
-            <Text>Alertas: {v.alertas_count || 0}</Text>
-            <Text>{v.estado_sync}</Text>
-          </View>
-        </View>
-      )))}
+      ) : ventas.map((v) => {
+        const Card = isAdmin ? TouchableOpacity : View;
+        const cardProps = isAdmin ? { onPress: () => navigation.navigate('SaleDetail', { idVenta: v.id_venta }) } : {};
+        return (
+          <Card key={v.id_venta} style={styles.item} {...cardProps}>
+            <Text style={styles.buyer}>{v.nombre_comprador}</Text>
+            <Text>{v.fecha_local}</Text>
+            <View style={styles.row}>
+              <Text>Racimos: {v.total_racimos}</Text>
+              {isAdmin && <Text>Monto: ${Number(v.monto_total ?? v.montoTotal ?? 0).toFixed(2)}</Text>}
+              {isAdmin && <Text>Evidencias: {v.evidencias_count}</Text>}
+              {isAdmin && <Text style={Number(v.alertas_count || 0) > 0 ? styles.alert : null}>Alertas: {v.alertas_count || 0}</Text>}
+              <Text>{v.estado_sync}</Text>
+            </View>
+          </Card>
+        );
+      })}
     </ScrollView>
   );
 };
 
-const styles = StyleSheet.create({ container: { padding: 16 }, title: { fontSize: 18, fontWeight: '800', marginBottom: 12 }, item: { backgroundColor: '#fff', padding: 12, borderRadius: 8, marginBottom: 10 }, buyer: { fontWeight: '700' } });
+const styles = StyleSheet.create({
+  container: { padding: 16, paddingBottom: 48 },
+  title: { fontSize: 18, fontWeight: '800', marginBottom: 12 },
+  syncBtn: { backgroundColor: '#008080', padding: 10, borderRadius: 8, marginBottom: 12 },
+  syncText: { color: '#fff', fontWeight: '700' },
+  item: { backgroundColor: '#fff', padding: 12, borderRadius: 8, marginBottom: 10 },
+  buyer: { fontWeight: '700' },
+  row: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' },
+  alert: { color: 'red', fontWeight: '700' },
+});
 
 export default HistoryScreen;

@@ -3,11 +3,13 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert } from 'rea
 import { useHarvestStore } from '../store/useHarvestStore';
 import salesRepository from '../database/salesRepository';
 import SurpriseCameraModal from '../components/SurpriseCameraModal';
+import { syncPendingSales } from '../services/syncService';
 
 const CheckoutScreen = ({ navigation }) => {
   const clienteActual = useHarvestStore(state => state.clienteActual);
   const conteo = useHarvestStore(state => state.conteo);
   const evidenciasTemp = useHarvestStore(state => state.evidenciasTemp);
+  const inicioLoteTs = useHarvestStore(state => state.inicioLoteTs);
   const reiniciarVenta = useHarvestStore(state => state.reiniciarVenta);
   const [modalVisible, setModalVisible] = useState(false);
   const [fotoCamionUri, setFotoCamionUri] = useState(null);
@@ -28,7 +30,10 @@ const CheckoutScreen = ({ navigation }) => {
     if (isSaving) return;
     setIsSaving(true);
     try {
-      const idVenta = salesRepository.guardarVentaCompleta({ nombreComprador: clienteActual || 'Venta', conteo, evidenciasTemp, fotoCamionUri });
+      const inicioTs = useHarvestStore.getState().inicioLoteTs;
+      const duracionConteoSeg = inicioTs ? Math.max(1, Math.round((Date.now() - inicioTs) / 1000)) : 0;
+      const idVenta = salesRepository.guardarVentaCompleta({ nombreComprador: clienteActual || 'Jaime Leopoldo', conteo, evidenciasTemp, fotoCamionUri, duracionConteoSeg });
+      syncPendingSales().catch(() => {});
       reiniciarVenta();
       Alert.alert('Venta guardada', `ID: ${idVenta}`);
       navigation.popToTop();
@@ -43,7 +48,7 @@ const CheckoutScreen = ({ navigation }) => {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>Resumen de Venta</Text>
-      <Text style={{ marginBottom: 8, fontWeight: '700' }}>Comprador: {clienteActual || 'Venta General'}</Text>
+      <Text style={{ marginBottom: 8, fontWeight: '700' }}>Comprador: {clienteActual || 'Jaime Leopoldo'}</Text>
       {resumen.detalles.map(d => (
         <View key={`${d.producto}-${d.tamano}`} style={styles.row}>
           <Text>{d.producto} {d.tamano}</Text>
@@ -66,6 +71,6 @@ const CheckoutScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({ container: { padding: 16 }, title: { fontSize: 18, fontWeight: '800', marginBottom: 12 }, row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }, photoBtn: { backgroundColor: '#008080', padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 12 }, confirmBtn: { backgroundColor: '#006666', padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 12 } });
+const styles = StyleSheet.create({ container: { padding: 16, paddingBottom: 48 }, title: { fontSize: 18, fontWeight: '800', marginBottom: 12 }, row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }, photoBtn: { backgroundColor: '#008080', padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 12 }, confirmBtn: { backgroundColor: '#006666', padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 12 } });
 
 export default CheckoutScreen;

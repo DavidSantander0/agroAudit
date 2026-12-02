@@ -1,49 +1,64 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
-import configRepository from '../database/configRepository';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Modal, Alert } from 'react-native';
+import { verifyAdminPin } from '../database/configRepository';
 import { useHarvestStore } from '../store/useHarvestStore';
-
-const buyers = ['Jaime Leopoldo', 'Comprador Mayorista', 'Venta General'];
 
 const HomeScreen = ({ navigation }) => {
   const iniciarNuevoLote = useHarvestStore(state => state.iniciarNuevoLote);
   const clienteActual = useHarvestStore(state => state.clienteActual);
-  const [nivelActual, setNivelActual] = React.useState(null);
+  const [pinModalVisible, setPinModalVisible] = React.useState(false);
+  const [pin, setPin] = React.useState('');
 
-  React.useEffect(() => {
-    const cfg = configRepository.getConfig();
-    if (cfg) setNivelActual(cfg.nivel_auditoria);
-  }, []);
-
-  const setNivel = (nivel) => {
-    const ok = configRepository.updateConfig({ nivel_auditoria: nivel });
-    if (ok) setNivelActual(nivel);
-    return ok;
+  const submitPin = async () => {
+    const ok = await verifyAdminPin(pin);
+    if (ok) {
+      setPin('');
+      setPinModalVisible(false);
+      navigation.navigate('Admin');
+      return;
+    }
+    Alert.alert('PIN incorrecto');
+    setPin('');
   };
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Seleccionar Comprador</Text>
-      {buyers.map(b => (
-        <TouchableOpacity key={b} style={[styles.buyerButton, clienteActual === b && { backgroundColor: '#008080' }]} onPress={() => useHarvestStore.setState({ clienteActual: b })}>
-          <Text style={[styles.buyerText, clienteActual === b && { color: '#fff' }]}>{b}</Text>
-        </TouchableOpacity>
-      ))}
+      <TouchableOpacity onLongPress={() => setPinModalVisible(true)} delayLongPress={2000}>
+        <Text style={styles.title}>AgroAudit</Text>
+      </TouchableOpacity>
 
-      <Text style={[styles.title, { marginTop: 20 }]}>Nivel de Auditoría (Pruebas)</Text>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginBottom: 20 }}>
-        <TouchableOpacity style={[styles.levelBtn, nivelActual === 1 && { backgroundColor: '#008080' }]} onPress={() => { setNivel(1); }}><Text style={nivelActual === 1 && { color: '#fff' }}>Nivel 1</Text></TouchableOpacity>
-        <TouchableOpacity style={[styles.levelBtn, nivelActual === 2 && { backgroundColor: '#008080' }]} onPress={() => { setNivel(2); }}><Text style={nivelActual === 2 && { color: '#fff' }}>Nivel 2</Text></TouchableOpacity>
-        <TouchableOpacity style={[styles.levelBtn, nivelActual === 3 && { backgroundColor: '#008080' }]} onPress={() => { setNivel(3); }}><Text style={nivelActual === 3 && { color: '#fff' }}>Nivel 3</Text></TouchableOpacity>
+      <View style={styles.card}>
+        <Text style={styles.cardLabel}>Comprador asignado</Text>
+        <Text style={styles.cardValue}>{clienteActual || 'Jaime Leopoldo'}</Text>
       </View>
 
       <TouchableOpacity style={styles.startBtn} onPress={() => { iniciarNuevoLote(); navigation.navigate('Counter'); }}>
         <Text style={styles.startText}>INICIAR LOTE DE COSECHA</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={[styles.startBtn, { backgroundColor: '#ccc', marginTop: 12 }]} onPress={() => navigation.navigate('History')}>
+      <TouchableOpacity style={[styles.startBtn, { backgroundColor: '#ccc', marginTop: 12 }]} onPress={() => navigation.navigate('History', { isAdmin: false })}>
         <Text>Historial</Text>
       </TouchableOpacity>
+
+      <Modal visible={pinModalVisible} transparent animationType="fade" onRequestClose={() => {}}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>PIN de administrador</Text>
+            <Text style={styles.pinDots}>{'•'.repeat(pin.length)}</Text>
+            <View style={styles.keypad}>
+              {[1,2,3,4,5,6,7,8,9].map((n) => (
+                <TouchableOpacity key={n} style={styles.key} onPress={() => pin.length < 6 && setPin((v) => `${v}${n}`)}>
+                  <Text style={styles.keyText}>{n}</Text>
+                </TouchableOpacity>
+              ))}
+              <TouchableOpacity style={styles.key} onPress={() => pin.length < 6 && setPin((v) => `${v}0`)}><Text style={styles.keyText}>0</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.key} onPress={() => setPin((v) => v.slice(0, -1))}><Text style={styles.keyText}>Borrar</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.key} onPress={submitPin}><Text style={styles.keyText}>Ingresar</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.key} onPress={() => { setPin(''); setPinModalVisible(false); }}><Text style={styles.keyText}>Cancelar</Text></TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 };
@@ -51,11 +66,18 @@ const HomeScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: { padding: 16 },
   title: { fontSize: 18, fontWeight: '700', marginBottom: 12 },
-  buyerButton: { backgroundColor: '#eee', padding: 16, borderRadius: 8, marginBottom: 8 },
-  buyerText: { fontWeight: '700' },
-  levelBtn: { backgroundColor: '#ddd', padding: 12, borderRadius: 8 },
+  card: { backgroundColor: '#f4f4f4', padding: 16, borderRadius: 12, marginBottom: 16 },
+  cardLabel: { color: '#666', marginBottom: 4 },
+  cardValue: { fontSize: 16, fontWeight: '800' },
   startBtn: { backgroundColor: '#008080', padding: 16, borderRadius: 8, alignItems: 'center' },
-  startText: { color: '#fff', fontWeight: '800' }
+  startText: { color: '#fff', fontWeight: '800' },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
+  modalCard: { backgroundColor: '#fff', borderRadius: 16, padding: 16 },
+  modalTitle: { fontSize: 18, fontWeight: '800', marginBottom: 12 },
+  pinDots: { fontSize: 28, letterSpacing: 8, textAlign: 'center', marginBottom: 16 },
+  keypad: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  key: { width: '30%', backgroundColor: '#eee', paddingVertical: 14, borderRadius: 10, marginBottom: 10, alignItems: 'center' },
+  keyText: { fontWeight: '800' }
 });
 
 export default HomeScreen;

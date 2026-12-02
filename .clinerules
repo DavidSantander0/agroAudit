@@ -2,23 +2,32 @@
 
 ## 1. Propósito y Lógica de Negocio (Zero-Trust)
 Aplicación móvil offline-first para auditar la venta y clasificación de cosechas en finca, diseñada para prevenir la subfacturación (pasar racimos Grandes como Medianos o Pequeños) y el robo por volumen.
-- **Productos:** `MAQUENO`, `VERDE`, `SEDA`, `ORITO`.
-- **Tamaños (Calibres):** `G` (Grande), `M` (Mediano), `P` (Pequeño).
+- **Comprador Único por Defecto:** `'Jaime Leopoldo'`.
+- **Productos y Calibres Válidos (`PRODUCT_SIZES`):**
+  - `MAQUENO`: `['G', 'M', 'P']` (Grande, Mediano, Pequeño)
+  - `VERDE`: `['G', 'M']` (Grande, Mediano)
+  - `SEDA`: `['G', 'M', 'P']` (Grande, Mediano, Pequeño)
+  - `ORITO`: `['U']` (Único)
 - **Precios Base Semilla (`precios_json`):**
-  - `MAQUENO`: G=9.0, M=5.0, P=2.0
-  - `VERDE`: G=3.0, M=1.5, P=0.5
-  - `SEDA`: G=3.0, M=2.0, P=1.0
-  - `ORITO`: G=2.0, M=1.0, P=0.5
+  - `MAQUENO`: `G=9.0`, `M=5.0`, `P=2.0`
+  - `VERDE`: `G=3.0`, `M=1.5`
+  - `SEDA`: `G=3.0`, `M=2.0`, `P=1.0`
+  - `ORITO`: `U=1.0`
+- **Separación de Roles:**
+  - **Operario:** Accede únicamente a `HomeScreen`, `CounterScreen`, `CheckoutScreen` y `HistoryScreen` en modo restringido (`isAdmin: false`, sin montos, alertas, evidencias ni detalle).
+  - **Administrador:** Accede manteniendo presionado el título `AgroAudit` durante 2 segundos en `HomeScreen` e ingresando el PIN verificado por SHA-256 (`2026` por defecto si `pin_admin_hash` es `null`). Habilita `AdminScreen`, `HistoryScreen` (`isAdmin: true`) y `SaleDetailScreen`.
 - **Modelo de Conteo por Secuencia:** Replicar el cuaderno físico de campo. No se ingresa un total directo; el operario presiona botones de incremento y la app almacena el arreglo cronológico de cada suma (ej. `[2, 10, 3, 1, 3, 1]` = 20 racimos).
 - **Precisión Monetaria:** Redondear subtotales y montos totales a 2 decimales (`Math.round(val * 100) / 100`) antes de persistir y formatear en UI con `$` y `.toFixed(2)`.
 
 ## 2. Reglas Estrictas de Interfaz (UI/UX en Campo)
-- **Cero Teclado Nativo:** Prohibido usar `TextInput` con teclado del sistema operativo en el flujo de conteo.
-- **Botonera y Numpad Propio:** `QuickKeypad.jsx` debe tener botones de incremento directo (`+1`, `+2`, `+3`, `+5`, `+10`) y un botón `[+ Otro]` que abra un Modal con una cuadrícula numérica propia (0 al 9, Borrar, Aceptar y Cancelar; límite de 3 dígitos).
+- **Cero Teclado Nativo en Flujo Operativo:** Prohibido usar `TextInput` con teclado del sistema operativo en el flujo de conteo y en el ingreso de PIN.
+- **Botonera y Numpad Propio:**
+  - `QuickKeypad.jsx` debe tener botones de incremento directo (`+1`, `+2`, `+3`, `+5`, `+10`) y un botón `[+ Otro]` que abra un Modal con una cuadrícula numérica propia (0 al 9, Borrar, Aceptar y Cancelar; límite de 3 dígitos).
+  - El Modal de PIN en `HomeScreen` debe usar un teclado numérico propio (0 al 9, Borrar, Ingresar, Cancelar; ocultando dígitos con `•`, máximo 6 dígitos).
 - **Ergonomía y Pantallas Pequeñas (~5 pulgadas, ej. Samsung Galaxy J2 Core):**
   - Interfaz de alto contraste para uso bajo luz solar con una sola mano, sin desbordamientos ni superposiciones.
   - Botoneras en cuadrícula con `flexWrap: 'wrap'` y anchos porcentuales.
-  - `SequenceTape.jsx` debe usar `flexGrow: 0` y auto-scroll (`scrollToEnd`) al crecer el contenido.
+  - `SequenceTape.jsx` debe usar `flexGrow: 0`, auto-scroll (`scrollToEnd`) al crecer el contenido y acceso defensivo `(conteo[categoriaActiva] && conteo[categoriaActiva][tamanoActivo]) || []`.
   - `CategoryTabs.jsx` debe usar `numberOfLines={1}` y `adjustsFontSizeToFit` en el texto de pestañas.
 - **Integridad de Estilos y Variables:** Antes de guardar cualquier archivo JSX, verificar que todas las claves `styles.*` y variables referenciadas existan y estén declaradas en ese archivo.
 
@@ -26,14 +35,13 @@ Aplicación móvil offline-first para auditar la venta y clasificación de cosec
 El comportamiento se rige dinámicamente leyendo la fila `id_config = 1` de la tabla `configuracion_sistema`:
 - **Nivel 1 (`nivel_auditoria = 1` - Demo/Calculadora):** 0% fotos sorpresa durante el conteo. Solo exige 1 foto obligatoria del camión cargado en `CheckoutScreen`.
 - **Nivel 2 (`nivel_auditoria = 2` - Sorpresa Activa):** Evalúa `shouldTriggerSurprise()` tras cada incremento:
- - **Nivel 2 (`nivel_auditoria = 2` - Sorpresa Activa):** Evalúa `shouldTriggerSurprise()` tras cada incremento:
-  - Probabilidad base calibrada: `G` = 2% (`0.02`), `M` = 8% (`0.08`), `P` = 15% (`0.15`).
-  - **Tope dinámico de fotos por lote:** el tope se selecciona aleatoriamente entre 2 y `cfg.max_fotos_sorpresa` (valor por defecto 3). El límite efectivo por lote será 2–3 conforme a esta selección y se guarda en estado (`limiteFotosLote`).
-  - **Calentamiento inicial:** durante los primeros 2 toques no se disparará sorpresa salvo si el volumen del toque es >=10 y el calibre es M o P.
+  - Probabilidad base calibrada: `G` = 2% (`0.02`), `M` = 8% (`0.08`), `P` = 15% (`0.15`). El calibre `'U'` (`ORITO`, precio único fijo) utiliza la rama de probabilidad baja (`pBase = pG`) y presión progresiva baja (`Math.min(0.08, exceso * 0.01)`), sin activar el bono de racha ni la excepción de calentamiento de `M`/`P`.
+  - **Tope dinámico de fotos por lote:** se selecciona aleatoriamente entre 2 y `cfg.max_fotos_sorpresa` (valor por defecto 3) y se guarda en estado (`limiteFotosLote`).
+  - **Calentamiento inicial:** durante los primeros 2 toques no se disparará sorpresa salvo si el volumen del toque es >=10 y el calibre es `M` o `P`.
   - **Enfriamiento tras foto previa:** después de una foto sorpresa el sistema impone un cooldown aleatorio de toques (5–8). Además, si han pasado menos de 30s desde la última foto y los toques desde la última foto son menores que `cooldownToquesActual + 3`, no se disparará.
   - **Factor de volumen:** toques pequeños reducen la probabilidad (<=2 => 0.7x), rangos medios mantienen (<=5 => 1.0x), y mayor volumen la incrementa (<=9 => 1.4x, >=10 => 1.8x).
-  - **Presión progresiva:** por cada toque por encima del cooldown se aplica un incremento pequeño en la probabilidad: para M/P hasta 0.25 (0.03 por toques excedentes), para G hasta 0.08 (0.01 por exceso).
-  - **Bono de racha:** si los últimos 4 toques (`tapsHistory.slice(-4)`) son todos M o P, se agrega un bono de 0.20.
+  - **Presión progresiva:** por cada toque por encima del cooldown se aplica un incremento pequeño en la probabilidad: para `M`/`P` hasta 0.25 (0.03 por toques excedentes), para `G` y `U` hasta 0.08 (0.01 por exceso).
+  - **Bono de racha:** si los últimos 4 toques (`tapsHistory.slice(-4)`) son todos `M` o `P`, se agrega un bono de 0.20.
   - **Techo combinado:** la probabilidad final se limita a un máximo de 0.65.
 - **Nivel 3 (`nivel_auditoria = 3` - Auditoría Estricta):** Activa el temporizador regresivo (`tiempo_limite_seg`, 40s) en `SurpriseCameraModal`. Si llega a 0, cierra el modal registrando `foto_uri: null` y `alerta_sospecha: 1`.
 - **Bloqueo Anti-Fraude (`bloqueoDeshacer` y `minLengthBloqueado`):**
@@ -42,7 +50,9 @@ El comportamiento se rige dinámicamente leyendo la fila `id_config = 1` de la t
   - **PROHIBIDO** restablecer `bloqueoDeshacer` desde `CategoryTabs.jsx` o `SizeSelector.jsx`.
   - `deshacerUltimo()` debe eliminar de `tapsHistory` la última ocurrencia del calibre activo usando `lastIndexOf(tam)`.
 - **Gestión de Lotes en Zustand (`useHarvestStore.js`):**
-  - `iniciarNuevoLote()`: Limpia `conteo`, `evidenciasTemp`, `tapsHistory`, `fotosSorpresaTomadas`, `bloqueoDeshacer`, `minLengthBloqueado`, `categoriaActiva` (`'MAQUENO'`) y `tamanoActivo` (`'G'`), preservando `clienteActual` (asigna `'Venta General'` si es `null`).
+  - Exportar `PRODUCT_SIZES` y construir `conteo` únicamente con calibres válidos (`MAQUENO: G/M/P`, `VERDE: G/M`, `SEDA: G/M/P`, `ORITO: U`).
+  - Exponer `setCategoriaActiva(cat)` (ajusta `tamanoActivo` automáticamente al primer calibre válido si el actual no existe en la nueva categoría) y `setTamanoActivo(size)` (ignora calibres inválidos).
+  - `iniciarNuevoLote()`: Limpia `conteo`, `evidenciasTemp`, `tapsHistory`, `fotosSorpresaTomadas`, `bloqueoDeshacer`, `minLengthBloqueado`, `categoriaActiva` (`'MAQUENO'`) y `tamanoActivo` (`'G'`), asignando `clienteActual: 'Jaime Leopoldo'`.
   - `reiniciarVenta()`: Ejecuta la misma limpieza completa y establece `clienteActual: null`.
   - `agregarRacimos()` actualiza `tapsHistory` directamente. No crear ni invocar una acción separada `registrarTap()`.
 - **Protección de Salida (`CounterScreen.jsx`):** Interceptar `beforeRemove` leyendo el estado en vivo mediante `useHarvestStore.getState()` para solicitar confirmación solo si existen racimos o evidencias activas (evitando falsas alertas tras `reiniciarVenta()` + `popToTop()` desde Checkout).
@@ -52,9 +62,9 @@ El comportamiento se rige dinámicamente leyendo la fila `id_config = 1` de la t
   - Prevenir condiciones de carrera con `capturedRef` e `isCapturing` antes de `await takePictureAsync`, deteniendo `timerRef` de inmediato.
 
 ## 4. Reglas Técnicas y de Arquitectura (Obligatorias)
-- **Lenguaje y Entorno:** JavaScript puro (`.js`, `.jsx`) bajo Expo SDK 58, React 19 y React Native 0.88. PROHIBIDO crear o usar archivos TypeScript (`.ts`, `.tsx`).
-- **Punto de Entrada:** Mantener `App.js` con `A` mayúscula coincidiendo con `index.js` (entorno Linux/Docker sensible a mayúsculas).
-- **Navegación Unificada:** Usar EXCLUSIVAMENTE `@react-navigation/native` y `@react-navigation/native-stack` definidos en `src/navigation/AppNavigator.jsx`. **PROHIBIDO importar o usar `expo-router`**.
+- **Lenguaje y Entorno:** JavaScript puro (`.js`, `.jsx`) bajo Expo, React 19 y React Native. PROHIBIDO crear o usar archivos TypeScript (`.ts`, `.tsx`).
+- **Punto de Entrada:** Mantener `App.js` con `A` mayúscula coincidiendo con `index.js` (entorno sensible a mayúsculas).
+- **Navegación Unificada:** Usar EXCLUSIVAMENTE `@react-navigation/native` y `@react-navigation/native-stack` definidos en `src/navigation/AppNavigator.jsx` con las rutas `Home`, `Counter`, `Checkout`, `History`, `Admin` y `SaleDetail`. **PROHIBIDO importar o usar `expo-router`**.
 - **Base de Datos (`expo-sqlite`):**
   - Usar siempre la API síncrona moderna (`openDatabaseSync`, `execSync`, `runSync`, `getFirstSync`, `getAllSync`, `withTransactionSync`). No usar `BEGIN TRANSACTION`/`COMMIT`/`ROLLBACK` manuales.
   - `getDB()` en `src/database/dbInit.js` mantiene instancia Singleton (`let dbInstance = null`). Invocar `const db = getDB();` **siempre dentro de cada función**, nunca en el nivel superior de un módulo.
@@ -71,10 +81,10 @@ El comportamiento se rige dinámicamente leyendo la fila `id_config = 1` de la t
   - Mover las capturas fuera de caché hacia `${documentDirectory}evidencias/` priorizando `moveAsync` (con fallback a `copyAsync`).
 - **Conectividad (`@react-native-community/netinfo`):** Evaluar estado en línea con `Boolean(state.isConnected) && state.isInternetReachable !== false`.
 - **Ciclo de Renderizado React 19:** Prohibido invocar callbacks que actualicen estado del componente padre dentro de un updater `setState(prev => ...)`. Gestionar expiración de temporizadores mediante `useEffect` y restablecer `secondsLeft` al cerrar el modal.
-- **Generación de IDs:** Usar `Crypto.randomUUID()` de `expo-crypto` de forma síncrona.
+- **Generación de IDs y Hashing:** Usar `Crypto.randomUUID()` para UUIDs síncronos y `Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, ...)` de `expo-crypto` para validación y actualización del PIN administrativo.
 
 ## 5. Esquema Relacional SQLite (`agroaudit.db`)
-1. `configuracion_sistema`: `id_config` (PK, 1), `nivel_auditoria`, `max_fotos_sorpresa`, `prob_grande`, `prob_mediano`, `prob_pequeno`, `tiempo_limite_seg`, `precios_json`, `ultima_actualizacion`.
+1. `configuracion_sistema`: `id_config` (PK, 1), `nivel_auditoria`, `max_fotos_sorpresa`, `prob_grande`, `prob_mediano`, `prob_pequeno`, `tiempo_limite_seg`, `precios_json`, `pin_admin_hash`, `ultima_actualizacion`.
 2. `ventas`: `id_venta` (PK, UUID), `nombre_comprador`, `fecha_creacion`, `total_racimos`, `monto_total`, `foto_camion_uri`, `estado_sync` ('PENDIENTE', 'SINCRONIZADO', 'ERROR').
 3. `detalle_conteo`: `id_detalle` (PK, UUID), `id_venta` (FK -> ventas), `producto`, `tamano`, `secuencia_json`, `cantidad_total`, `precio_unitario`, `subtotal`.
 4. `evidencias_auditoria`: `id_evidencia` (PK, UUID), `id_venta` (FK -> ventas), `producto`, `tamano`, `valor_ingresado`, `foto_uri`, `tiempo_respuesta_seg`, `alerta_sospecha`, `fecha_captura`.

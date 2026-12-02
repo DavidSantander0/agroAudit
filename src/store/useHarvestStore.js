@@ -1,9 +1,23 @@
 import { create } from 'zustand';
 
+export const PRODUCT_SIZES = {
+  MAQUENO: ['G', 'M', 'P'],
+  VERDE: ['G', 'M'],
+  SEDA: ['G', 'M', 'P'],
+  ORITO: ['U'],
+};
+
+const createConteo = () => ({
+  MAQUENO: { G: [], M: [], P: [] },
+  VERDE: { G: [], M: [] },
+  SEDA: { G: [], M: [], P: [] },
+  ORITO: { U: [] },
+});
+
 export const useHarvestStore = create((set, get) => ({
-  clienteActual: null,
+  clienteActual: 'Jaime Leopoldo',
   categoriaActiva: 'MAQUENO', // MAQUENO, VERDE, SEDA, ORITO
-  tamanoActivo: 'G',          // G, M, P
+  tamanoActivo: 'G',          // G, M, P, U
   fotosSorpresaTomadas: 0,
   toquesTotales: 0,
   toquesDesdeUltimaFoto: 0,
@@ -15,14 +29,10 @@ export const useHarvestStore = create((set, get) => ({
   minLengthBloqueado: {},
   
   // Registro de secuencias idéntico a la libreta física
-  conteo: {
-    MAQUENO: { G: [], M: [], P: [] },
-    VERDE:   { G: [], M: [], P: [] },
-    SEDA:    { G: [], M: [], P: [] },
-    ORITO:   { G: [], M: [], P: [] },
-  },
+  conteo: createConteo(),
   
   evidenciasTemp: [],
+  inicioLoteTs: null,
   // Historial cronológico de toques para detectar rachas (ej: ['G','M','P',...])
   tapsHistory: [],
 
@@ -30,7 +40,7 @@ export const useHarvestStore = create((set, get) => ({
   bloquearDeshacer: () => set((state) => {
     const cat = state.categoriaActiva;
     const tam = state.tamanoActivo;
-    const seq = state.conteo[cat][tam] || [];
+    const seq = (state.conteo[cat] && state.conteo[cat][tam]) || [];
     const key = `${cat}_${tam}`;
     return {
       bloqueoDeshacer: true,
@@ -45,7 +55,7 @@ export const useHarvestStore = create((set, get) => ({
     fotosSorpresaTomadas: state.fotosSorpresaTomadas + 1,
     toquesDesdeUltimaFoto: 0,
     timestampUltimaFoto: Date.now(),
-    cooldownToquesActual: Math.floor(Math.random() * 4) + 5
+    cooldownToquesActual: Math.floor(Math.random() * 6) + 11
   })),
 
   setLimiteFotosLote: (limite) => set({ limiteFotosLote: limite }),
@@ -54,15 +64,20 @@ export const useHarvestStore = create((set, get) => ({
   deshacerUltimo: () => set((state) => {
     const cat = state.categoriaActiva;
     const tam = state.tamanoActivo;
-    const seq = state.conteo[cat][tam];
+    const seq = (state.conteo[cat] && state.conteo[cat][tam]) || [];
     const key = `${cat}_${tam}`;
     const minLen = state.minLengthBloqueado[key] || 0;
     if (state.bloqueoDeshacer || seq.length <= minLen) return {};
     const nueva = seq.slice(0, -1);
     // remove last occurrence of tam from tapsHistory
     const history = [...state.tapsHistory];
-    const lastIdx = history.lastIndexOf(tam);
-    if (lastIdx !== -1) history.splice(lastIdx, 1);
+    for (let i = history.length - 1; i >= 0; i -= 1) {
+      const entryTam = typeof history[i] === 'string' ? history[i] : history[i]?.tam;
+      if (entryTam === tam) {
+        history.splice(i, 1);
+        break;
+      }
+    }
     return {
       conteo: { ...state.conteo, [cat]: { ...state.conteo[cat], [tam]: nueva } },
       tapsHistory: history,
@@ -74,13 +89,15 @@ export const useHarvestStore = create((set, get) => ({
  agregarRacimos: (cantidad) => set((state) => {
     const cat = state.categoriaActiva;
     const tam = state.tamanoActivo;
-    const nuevaSecuencia = [...state.conteo[cat][tam], cantidad];
+    const seq = (state.conteo[cat] && state.conteo[cat][tam]) || [];
+    const nuevaSecuencia = [...seq, cantidad];
     return {
+      inicioLoteTs: state.inicioLoteTs ?? Date.now(),
       conteo: {
         ...state.conteo,
         [cat]: { ...state.conteo[cat], [tam]: nuevaSecuencia }
       },
-      tapsHistory: [...state.tapsHistory, tam].slice(-100),
+      tapsHistory: [...state.tapsHistory, { tam, valor: Number(cantidad) }].slice(-100),
       bloqueoDeshacer: false,
       toquesTotales: (state.toquesTotales || 0) + 1,
       toquesDesdeUltimaFoto: (state.toquesDesdeUltimaFoto || 0) + 1
@@ -89,9 +106,22 @@ export const useHarvestStore = create((set, get) => ({
 
   limpiarRacha: () => set(() => ({ tapsHistory: [] })),
 
-  // iniciar nuevo lote sin tocar clienteActual (si es null lo asigna 'Venta General')
+  setCategoriaActiva: (cat) => set((state) => {
+    const valid = PRODUCT_SIZES[cat] || ['G'];
+    const nextTam = valid.includes(state.tamanoActivo) ? state.tamanoActivo : valid[0];
+    return { categoriaActiva: cat, tamanoActivo: nextTam };
+  }),
+
+  setTamanoActivo: (size) => set((state) => {
+    const valid = PRODUCT_SIZES[state.categoriaActiva] || ['G'];
+    if (!valid.includes(size)) return {};
+    return { tamanoActivo: size };
+  }),
+
+  // iniciar nuevo lote con comprador único por defecto
   iniciarNuevoLote: () => set((state) => ({
-    clienteActual: state.clienteActual || 'Venta General',
+    clienteActual: 'Jaime Leopoldo',
+    inicioLoteTs: Date.now(),
     fotosSorpresaTomadas: 0,
     evidenciasTemp: [],
     tapsHistory: [],
@@ -104,16 +134,12 @@ export const useHarvestStore = create((set, get) => ({
     timestampUltimaFoto: null,
     cooldownToquesActual: 0,
     limiteFotosLote: null,
-    conteo: {
-      MAQUENO: { G: [], M: [], P: [] },
-      VERDE:   { G: [], M: [], P: [] },
-      SEDA:    { G: [], M: [], P: [] },
-      ORITO:   { G: [], M: [], P: [] },
-    }
+    conteo: createConteo()
   })),
 
   reiniciarVenta: () => set({
     clienteActual: null,
+    inicioLoteTs: null,
     fotosSorpresaTomadas: 0,
     evidenciasTemp: [],
     bloqueoDeshacer: false,
@@ -126,11 +152,6 @@ export const useHarvestStore = create((set, get) => ({
     timestampUltimaFoto: null,
     cooldownToquesActual: 0,
     limiteFotosLote: null,
-    conteo: {
-      MAQUENO: { G: [], M: [], P: [] },
-      VERDE:   { G: [], M: [], P: [] },
-      SEDA:    { G: [], M: [], P: [] },
-      ORITO:   { G: [], M: [], P: [] },
-    }
+    conteo: createConteo()
   })
 }));

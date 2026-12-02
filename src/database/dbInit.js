@@ -22,11 +22,12 @@ export const initDB = () => {
           id_config INTEGER PRIMARY KEY CHECK (id_config = 1),
           nivel_auditoria INTEGER DEFAULT 1,
           max_fotos_sorpresa INTEGER DEFAULT 3,
-          prob_grande REAL DEFAULT 0.02,
-          prob_mediano REAL DEFAULT 0.08,
-          prob_pequeno REAL DEFAULT 0.15,
+          prob_grande REAL DEFAULT 0.015,
+          prob_mediano REAL DEFAULT 0.06,
+          prob_pequeno REAL DEFAULT 0.11,
           tiempo_limite_seg INTEGER DEFAULT 40,
           precios_json TEXT NOT NULL,
+          pin_admin_hash TEXT,
           ultima_actualizacion TEXT
       );
 
@@ -37,6 +38,7 @@ export const initDB = () => {
           fecha_creacion TEXT NOT NULL,
           total_racimos INTEGER NOT NULL,
           monto_total REAL NOT NULL,
+          duracion_conteo_seg INTEGER DEFAULT 0,
           foto_camion_uri TEXT NOT NULL,
           estado_sync TEXT DEFAULT 'PENDIENTE'
       );
@@ -77,7 +79,7 @@ export const initDB = () => {
        ) VALUES (
            1, 
            1, 
-           '{"MAQUENO":{"G":9.0,"M":5.0,"P":2.0},"VERDE":{"G":3.0,"M":1.5,"P":0.5},"SEDA":{"G":3.0,"M":2.0,"P":1.0},"ORITO":{"G":2.0,"M":1.0,"P":0.5}}', 
+           '{"MAQUENO":{"G":9.0,"M":5.0,"P":2.0},"VERDE":{"G":3.0,"M":1.5},"SEDA":{"G":3.0,"M":2.0,"P":1.0},"ORITO":{"U":1.0}}', 
            datetime('now')
        );
     `);
@@ -87,9 +89,9 @@ export const initDB = () => {
       db.execSync(`
         UPDATE configuracion_sistema
         SET max_fotos_sorpresa = 3,
-            prob_grande = 0.02,
-            prob_mediano = 0.08,
-            prob_pequeno = 0.15,
+            prob_grande = 0.015,
+            prob_mediano = 0.06,
+            prob_pequeno = 0.11,
             ultima_actualizacion = datetime('now')
         WHERE id_config = 1
           AND max_fotos_sorpresa = 2
@@ -99,6 +101,42 @@ export const initDB = () => {
       `);
     } catch (mErr) {
       console.warn('Migración de configuracion_sistema no aplicada:', mErr);
+    }
+
+    try {
+      db.execSync(`ALTER TABLE configuracion_sistema ADD COLUMN pin_admin_hash TEXT;`);
+    } catch (mErr) {
+      if (!String(mErr?.message || mErr || '').includes('duplicate column name')) {
+        console.warn('Migración pin_admin_hash no aplicada:', mErr);
+      }
+    }
+
+    try {
+      db.execSync(`ALTER TABLE ventas ADD COLUMN duracion_conteo_seg INTEGER DEFAULT 0;`);
+    } catch (mErr) {
+      if (!String(mErr?.message || mErr || '').includes('duplicate column name')) {
+        console.warn('Migración duracion_conteo_seg no aplicada:', mErr);
+      }
+    }
+
+    try {
+      db.execSync(`
+        UPDATE configuracion_sistema
+        SET prob_grande = 0.015, prob_mediano = 0.06, prob_pequeno = 0.11, ultima_actualizacion = datetime('now')
+        WHERE id_config = 1 AND prob_grande = 0.02 AND prob_mediano = 0.08 AND prob_pequeno = 0.15;
+      `);
+    } catch (mErr) {
+      console.warn('Migración de probabilidades no aplicada:', mErr);
+    }
+
+    try {
+      db.execSync(`
+        UPDATE configuracion_sistema
+        SET precios_json = '{"MAQUENO":{"G":9.0,"M":5.0,"P":2.0},"VERDE":{"G":3.0,"M":1.5},"SEDA":{"G":3.0,"M":2.0,"P":1.0},"ORITO":{"U":1.0}}', ultima_actualizacion = datetime('now')
+        WHERE id_config = 1 AND precios_json = '{"MAQUENO":{"G":9.0,"M":5.0,"P":2.0},"VERDE":{"G":3.0,"M":1.5,"P":0.5},"SEDA":{"G":3.0,"M":2.0,"P":1.0},"ORITO":{"G":2.0,"M":1.0,"P":0.5}}';
+      `);
+    } catch (mErr) {
+      console.warn('Migración precios_json no aplicada:', mErr);
     }
 
     console.log(" Base de datos AgroAudit inicializada correctamente.");

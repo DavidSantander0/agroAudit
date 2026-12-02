@@ -4,11 +4,19 @@ import * as Crypto from 'expo-crypto';
 
 /**
  * Decide si se debe activar la foto sorpresa tras un toque.
- * Respeta nivel_auditoria y rachas en memoria del store.
+ * Recibe categoría, tamaño y volumen para calibrar el motor de auditoría.
  */
-export const shouldTriggerSurprise = (cantidad = 1) => {
+export const shouldTriggerSurprise = (categoriaOrObj, tamanoArg, valorArg) => {
   const cfg = configRepository.getConfig();
   if (!cfg) return false;
+
+  const input = typeof categoriaOrObj === 'object' && categoriaOrObj !== null
+    ? categoriaOrObj
+    : { categoria: categoriaOrObj, tamano: tamanoArg, valor: valorArg };
+
+  const categoria = input.categoria || input.producto || useHarvestStore.getState().categoriaActiva;
+  const tamano = input.tamano || input.size || useHarvestStore.getState().tamanoActivo;
+  const valor = Number(input.valor ?? input.cantidad ?? valorArg ?? 1) || 1;
 
   const nivel = Number(cfg.nivel_auditoria || 1);
   if (nivel <= 1) return false;
@@ -31,45 +39,59 @@ export const shouldTriggerSurprise = (cantidad = 1) => {
 
   if ((store.fotosSorpresaTomadas || 0) >= limiteLote) return false;
 
-  const tam = store.tamanoActivo; // 'G'|'M'|'P'
-  const vol = Number(cantidad) || 1;
+  const tam = tamano; // 'G'|'M'|'P'|'U'
+  const vol = valor;
 
-  // Calentamiento inicial: evitar disparos en primeros 2 toques salvo grandes volúmenes
-  if ((store.toquesTotales || 0) <= 2 && !(vol >= 10 && (tam === 'M' || tam === 'P'))) return false;
+  // Calentamiento inicial: evitar disparos en los primeros 4 toques salvo grandes volúmenes
+  if ((store.toquesTotales || 0) < 4 && !(categoria === 'MAQUENO' && (tam === 'M' || tam === 'P') && vol >= 5)) return false;
 
   // Enfriamiento tras foto previa
   if ((store.fotosSorpresaTomadas || 0) > 0) {
     if ((store.toquesDesdeUltimaFoto || 0) < (store.cooldownToquesActual || 0)) return false;
     if (store.timestampUltimaFoto) {
       const segTranscurridos = (Date.now() - store.timestampUltimaFoto) / 1000;
-      if (segTranscurridos < 30 && (store.toquesDesdeUltimaFoto || 0) < ((store.cooldownToquesActual || 0) + 3)) return false;
+      if (segTranscurridos < 90 && (store.toquesDesdeUltimaFoto || 0) < ((store.cooldownToquesActual || 0) + 3)) return false;
     }
   }
 
   // Probabilidades base con nuevos fallbacks
-  const pG = Number(cfg.prob_grande ?? 0.02);
-  const pM = Number(cfg.prob_mediano ?? 0.08);
-  const pP = Number(cfg.prob_pequeno ?? 0.15);
+  const pG = Number(cfg.prob_grande ?? 0.015);
+  const pM = Number(cfg.prob_mediano ?? 0.06);
+  const pP = Number(cfg.prob_pequeno ?? 0.11);
 
   let pBase = pG;
   if (tam === 'M') pBase = pM;
   if (tam === 'P') pBase = pP;
+  if (tam === 'U') pBase = 0.01;
+
+  const PRODUCT_WEIGHTS = {
+    MAQUENO: 1.5,
+    VERDE: 1.0,
+    SEDA: 0.65,
+    ORITO: 0.2,
+  };
+
+  pBase *= (PRODUCT_WEIGHTS[categoria] || 1.0);
 
   // Factor de volumen
-  const fVolumen = vol <= 2 ? 0.7 : vol <= 5 ? 1.0 : vol <= 9 ? 1.4 : 1.8;
+  const fVolumen = vol === 1 ? 0.2 : vol === 2 ? 0.65 : vol <= 5 ? 1.25 : 1.9;
 
   // Presión progresiva (bProgreso)
   const exceso = Math.max(0, (store.toquesDesdeUltimaFoto || 0) - (store.cooldownToquesActual || 0));
   let bProgreso = 0;
-  if (tam === 'M' || tam === 'P') bProgreso = Math.min(0.25, exceso * 0.03);
-  else bProgreso = Math.min(0.08, exceso * 0.01);
+  if (tam === 'M' || tam === 'P') bProgreso = Math.min(0.20, exceso * 0.02);
+  else bProgreso = Math.min(0.06, exceso * 0.008);
 
   // Bono de racha
-  const lastGlobal = (store.tapsHistory || []).slice(-4);
-  const bRacha = (lastGlobal.length === 4 && lastGlobal.every(s => s === 'M' || s === 'P')) ? 0.20 : 0;
+  const ultimos6 = (store.tapsHistory || []).slice(-6);
+  const bRacha = (ultimos6.length === 6 && ultimos6.every((item) => {
+    const tTam = typeof item === 'string' ? item : item?.tam;
+    const tValor = typeof item === 'string' ? 1 : Number(item?.valor || 0);
+    return (tTam === 'M' || tTam === 'P') && tValor >= 2;
+  })) ? 0.15 : 0;
 
   const pCombined = (pBase * fVolumen) + bProgreso + bRacha;
-  const threshold = Math.min(0.65, pCombined);
+  const threshold = Math.min(0.50, pCombined);
 
   return Math.random() < threshold;
 };

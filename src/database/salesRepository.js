@@ -28,19 +28,21 @@ export const calcularResumenVenta = (conteo) => {
   return { detalles, totalRacimos, montoTotal };
 };
 
-export const guardarVentaCompleta = ({ nombreComprador, conteo, evidenciasTemp = [], fotoCamionUri }) => {
+export const guardarVentaCompleta = ({ nombreComprador, conteo, evidenciasTemp = [], fotoCamionUri, duracionConteoSeg = 0 }) => {
   const db = getDB();
   const idVenta = Crypto.randomUUID();
   const fecha = new Date().toISOString();
   const resumen = calcularResumenVenta(conteo);
+  const duracion = Math.max(0, Math.floor(Number(duracionConteoSeg) || 0));
 
   db.withTransactionSync(() => {
-    db.runSync(`INSERT INTO ventas (id_venta, nombre_comprador, fecha_creacion, total_racimos, monto_total, foto_camion_uri, estado_sync) VALUES (?,?,?,?,?,?,?)`, [
+    db.runSync(`INSERT INTO ventas (id_venta, nombre_comprador, fecha_creacion, total_racimos, monto_total, duracion_conteo_seg, foto_camion_uri, estado_sync) VALUES (?,?,?,?,?,?,?,?)`, [
       idVenta,
       nombreComprador || '',
       fecha,
       resumen.totalRacimos,
       resumen.montoTotal,
+      duracion,
       fotoCamionUri || '',
       'PENDIENTE'
     ]);
@@ -78,7 +80,64 @@ export const guardarVentaCompleta = ({ nombreComprador, conteo, evidenciasTemp =
   return idVenta;
 };
 
+export const getVentaDetalle = (idVenta) => {
+  const db = getDB();
+  const venta = db.getFirstSync(`SELECT * FROM ventas WHERE id_venta = ?`, [idVenta]);
+  const detallesRows = db.getAllSync(`SELECT * FROM detalle_conteo WHERE id_venta = ? ORDER BY producto ASC, tamano ASC`, [idVenta]);
+  const evidenciasRows = db.getAllSync(`SELECT * FROM evidencias_auditoria WHERE id_venta = ? ORDER BY fecha_captura ASC`, [idVenta]);
+
+  const detalles = (detallesRows || []).map((row) => ({
+    ...row,
+    secuencia: (() => {
+      try { return JSON.parse(row.secuencia_json || '[]'); } catch (e) { return []; }
+    })(),
+  }));
+
+  return {
+    venta: venta ? {
+      ...venta,
+      duracion_conteo_seg: Number(venta.duracion_conteo_seg || 0),
+    } : null,
+    detalles,
+    evidencias: evidenciasRows || [],
+  };
+};
+
+export const getPendingSales = () => {
+  const db = getDB();
+  return db.getAllSync(`SELECT id_venta, nombre_comprador, fecha_creacion, total_racimos, monto_total, duracion_conteo_seg, foto_camion_uri, estado_sync FROM ventas WHERE estado_sync IN ('PENDIENTE', 'ERROR') ORDER BY fecha_creacion ASC`, []);
+};
+
+export const getVentas = () => {
+  const db = getDB();
+  return db.getAllSync(`
+    SELECT
+      v.id_venta,
+      v.nombre_comprador,
+      v.fecha_creacion,
+      v.total_racimos,
+      COALESCE(NULLIF(v.monto_total, 0), (SELECT COALESCE(SUM(d.subtotal), 0) FROM detalle_conteo d WHERE d.id_venta = v.id_venta)) AS monto_total,
+      COALESCE(v.duracion_conteo_seg, 0) AS duracion_conteo_seg,
+      v.foto_camion_uri,
+      v.estado_sync,
+      (SELECT COUNT(*) FROM evidencias_auditoria e WHERE e.id_venta = v.id_venta) AS evidencias_count,
+      (SELECT COUNT(*) FROM evidencias_auditoria e WHERE e.id_venta = v.id_venta AND e.alerta_sospecha = 1) AS alertas_count
+    FROM ventas v
+    ORDER BY v.fecha_creacion DESC
+  `, []);
+};
+
+export const updateSaleSyncStatus = (idVenta, estado) => {
+  const db = getDB();
+  db.runSync(`UPDATE ventas SET estado_sync = ? WHERE id_venta = ?`, [estado, idVenta]);
+  return true;
+};
+
 export default {
   calcularResumenVenta,
   guardarVentaCompleta,
+  getVentaDetalle,
+  getPendingSales,
+  getVentas,
+  updateSaleSyncStatus,
 };

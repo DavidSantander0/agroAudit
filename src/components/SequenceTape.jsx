@@ -8,7 +8,7 @@ const SequenceTape = () => {
   const tamanoActivo = useHarvestStore(state => state.tamanoActivo);
   const conteo = useHarvestStore(state => state.conteo);
 
-  const sequence = conteo[categoriaActiva][tamanoActivo];
+  const sequence = (conteo[categoriaActiva] && conteo[categoriaActiva][tamanoActivo]) || [];
 
   const scrollRef = useRef(null);
   return (

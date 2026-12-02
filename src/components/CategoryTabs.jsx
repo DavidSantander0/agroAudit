@@ -6,11 +6,8 @@ const categories = ['MAQUENO', 'VERDE', 'SEDA', 'ORITO'];
 
 const CategoryTabs = () => {
   const categoriaActiva = useHarvestStore(state => state.categoriaActiva);
+  const setCategoriaActiva = useHarvestStore(state => state.setCategoriaActiva);
   
-  const setCategory = (cat) => {
-    useHarvestStore.setState({ categoriaActiva: cat });
-  };
-
   return (
     <View style={styles.container}>
       {categories.map(cat => {
@@ -19,7 +16,7 @@ const CategoryTabs = () => {
           <TouchableOpacity
             key={cat}
             style={[styles.tabButton, active && styles.activeTab]}
-            onPress={() => setCategory(cat)}
+            onPress={() => setCategoriaActiva(cat)}
           >
             <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, active && styles.activeTabText]}>{cat}</Text>
           </TouchableOpacity>

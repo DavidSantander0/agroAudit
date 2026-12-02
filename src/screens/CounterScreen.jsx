@@ -33,6 +33,7 @@ const CounterScreen = ({ navigation }) => {
   const minLengthBloqueado = useHarvestStore(state => state.minLengthBloqueado);
 
   const seqActual = (conteo[categoriaActiva] && conteo[categoriaActiva][tamanoActivo]) || [];
+  const subtotalActual = seqActual.reduce((a, b) => a + b, 0);
   const minBloqueado = (minLengthBloqueado && minLengthBloqueado[`${categoriaActiva}_${tamanoActivo}`]) || 0;
   const deshacerDeshabilitado = bloqueoDeshacer || seqActual.length === 0 || seqActual.length <= minBloqueado;
 
@@ -99,8 +100,9 @@ const CounterScreen = ({ navigation }) => {
         >
           <Text style={styles.undoText}>Deshacer último</Text>
         </TouchableOpacity>
+        <Text style={styles.subtotalText}>{categoriaActiva} {tamanoActivo}: {subtotalActual}</Text>
       </View>
-      <QuickKeypad onTriggerSurprise={onTriggerSurprise} />
+      <QuickKeypad onTriggerSurprise={(data) => onTriggerSurprise(data)} />
 
       <View style={styles.closeContainer}>
         <TouchableOpacity
@@ -130,6 +132,7 @@ const styles = StyleSheet.create({
   bottomBar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 6 },
   undoButton: { backgroundColor: '#ddd', padding: 10, borderRadius: 8 },
   undoText: { color: '#000', fontWeight: '600' },
+  subtotalText: { alignSelf: 'center', fontWeight: '700', color: '#222' },
   closeContainer: { padding: 12 },
   closeButton: { backgroundColor: '#006666', padding: 14, borderRadius: 8, alignItems: 'center' },
   closeButtonText: { color: '#fff', fontWeight: '800' },

@@ -1,13 +1,14 @@
 
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { useHarvestStore } from '../store/useHarvestStore';
+import { useHarvestStore, PRODUCT_SIZES } from '../store/useHarvestStore';
 
-const sizes = ['G', 'M', 'P'];
-const sizeNames = { G: 'Grande', M: 'Mediano', P: 'Pequeño' };
+const sizeNames = { G: 'Grande', M: 'Mediano', P: 'Pequeño', U: 'Único ($1)' };
 
 const SizeSelector = () => {
+  const categoriaActiva = useHarvestStore(state => state.categoriaActiva);
   const tamanoActivo = useHarvestStore(state => state.tamanoActivo);
-  const setTamanoActivo = (size) => useHarvestStore.setState({ tamanoActivo: size });
+  const setTamanoActivo = useHarvestStore(state => state.setTamanoActivo);
+  const sizes = PRODUCT_SIZES[categoriaActiva] || [];
 
   return (
     <View style={styles.container}>

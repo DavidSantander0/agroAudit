@@ -3,16 +3,24 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { initDB } from './src/database/dbInit';
 import AppNavigator from './src/navigation/AppNavigator';
 import { View, ActivityIndicator } from 'react-native';
+import { pullRemoteConfig, syncPendingSales, startAutoSync } from './src/services/syncService';
 
 export default function App() {
   const [dbReady, setDbReady] = useState(false);
 
   useEffect(() => {
+    let stopAutoSync = null;
     function prepare() {
       initDB();
       setDbReady(true);
+      stopAutoSync = startAutoSync();
+      pullRemoteConfig().catch(() => {});
+      syncPendingSales().catch(() => {});
     }
     prepare();
+    return () => {
+      if (typeof stopAutoSync === 'function') stopAutoSync();
+    };
   }, []);
 
   if (!dbReady) {
