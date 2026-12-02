@@ -30,18 +30,21 @@ export const calcularResumenVenta = (conteo) => {
 
 export const guardarVentaCompleta = ({ nombreComprador, conteo, evidenciasTemp = [], fotoCamionUri, duracionConteoSeg = 0 }) => {
   const db = getDB();
+  const cfg = configRepository.getConfig();
+  const nivelAuditoria = Number(cfg?.nivel_auditoria || 1);
   const idVenta = Crypto.randomUUID();
   const fecha = new Date().toISOString();
   const resumen = calcularResumenVenta(conteo);
   const duracion = Math.max(0, Math.floor(Number(duracionConteoSeg) || 0));
 
   db.withTransactionSync(() => {
-    db.runSync(`INSERT INTO ventas (id_venta, nombre_comprador, fecha_creacion, total_racimos, monto_total, duracion_conteo_seg, foto_camion_uri, estado_sync) VALUES (?,?,?,?,?,?,?,?)`, [
+    db.runSync(`INSERT INTO ventas (id_venta, nombre_comprador, fecha_creacion, total_racimos, monto_total, nivel_auditoria, duracion_conteo_seg, foto_camion_uri, estado_sync) VALUES (?,?,?,?,?,?,?,?,?)`, [
       idVenta,
       nombreComprador || '',
       fecha,
       resumen.totalRacimos,
       resumen.montoTotal,
+      nivelAuditoria,
       duracion,
       fotoCamionUri || '',
       'PENDIENTE'
@@ -96,6 +99,7 @@ export const getVentaDetalle = (idVenta) => {
   return {
     venta: venta ? {
       ...venta,
+      nivel_auditoria: Number(venta.nivel_auditoria || 1),
       duracion_conteo_seg: Number(venta.duracion_conteo_seg || 0),
     } : null,
     detalles,
@@ -105,7 +109,7 @@ export const getVentaDetalle = (idVenta) => {
 
 export const getPendingSales = () => {
   const db = getDB();
-  return db.getAllSync(`SELECT id_venta, nombre_comprador, fecha_creacion, total_racimos, monto_total, duracion_conteo_seg, foto_camion_uri, estado_sync FROM ventas WHERE estado_sync IN ('PENDIENTE', 'ERROR') ORDER BY fecha_creacion ASC`, []);
+  return db.getAllSync(`SELECT id_venta, nombre_comprador, fecha_creacion, total_racimos, monto_total, COALESCE(v.nivel_auditoria, 1) AS nivel_auditoria, duracion_conteo_seg, foto_camion_uri, estado_sync FROM ventas v WHERE estado_sync IN ('PENDIENTE', 'ERROR') ORDER BY fecha_creacion ASC`, []);
 };
 
 export const getVentas = () => {
@@ -117,6 +121,7 @@ export const getVentas = () => {
       v.fecha_creacion,
       v.total_racimos,
       COALESCE(NULLIF(v.monto_total, 0), (SELECT COALESCE(SUM(d.subtotal), 0) FROM detalle_conteo d WHERE d.id_venta = v.id_venta)) AS monto_total,
+      COALESCE(v.nivel_auditoria, 1) AS nivel_auditoria,
       COALESCE(v.duracion_conteo_seg, 0) AS duracion_conteo_seg,
       v.foto_camion_uri,
       v.estado_sync,

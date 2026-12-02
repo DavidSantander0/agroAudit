@@ -41,7 +41,7 @@ export const uploadImageToCloudinary = async (localUri, folder, publicId) => {
     parameters: {
       upload_preset: uploadPreset,
       folder: `agroaudit/${folder}`,
-      public_id: String(publicId),
+      public_id: `${String(publicId)}_${Date.now()}`,
     },
   });
 
@@ -102,6 +102,7 @@ export const syncPendingSales = async () => {
           fecha_creacion: venta.fecha_creacion,
           total_racimos: venta.total_racimos,
           monto_total: venta.monto_total,
+          nivel_auditoria: Number(venta.nivel_auditoria || 1),
           duracion_conteo_seg: Number(venta.duracion_conteo_seg || 0),
           foto_camion_url: fotoCamionUrl,
           evidencias_count: evidenciasPayload.length,
@@ -156,6 +157,7 @@ export const startAutoSync = () => {
 
   const appStateSub = AppState.addEventListener('change', (nextState) => {
     if (nextState === 'active') {
+      pullRemoteConfig().catch(() => {});
       syncPendingSales().catch(() => {});
     }
   });
@@ -173,10 +175,24 @@ export const pullRemoteConfig = async () => {
     if (!isFirebaseConfigured()) return { updated: false };
     if (!(await hasInternetConnection())) return { updated: false };
 
+    const localCfg = configRepository.getConfig();
     const snap = await getDoc(doc(dbFirestore, 'configuracion', 'sistema'));
     if (!snap.exists()) return { updated: false };
 
     const data = snap.data() || {};
+    if (data.updated_at) {
+      const remoteMs = typeof data.updated_at?.toMillis === 'function'
+        ? data.updated_at.toMillis()
+        : Date.parse(data.updated_at);
+      const localRaw = localCfg?.ultima_actualizacion;
+      const localMs = localRaw
+        ? Date.parse(String(localRaw).includes('T') ? String(localRaw) : `${String(localRaw).replace(' ', 'T')}Z`)
+        : null;
+      if (!Number.isNaN(remoteMs) && remoteMs && localMs && remoteMs <= localMs) {
+        return { updated: false };
+      }
+    }
+
     const updates = {};
     const allowed = ['nivel_auditoria', 'max_fotos_sorpresa', 'prob_grande', 'prob_mediano', 'prob_pequeno', 'tiempo_limite_seg', 'pin_admin_hash'];
     allowed.forEach((key) => {

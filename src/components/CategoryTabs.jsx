@@ -30,22 +30,27 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    backgroundColor: '#eee',
+    backgroundColor: '#E2E8F0',
+    borderBottomWidth: 1,
+    borderBottomColor: '#CBD5E1',
     paddingVertical: 8,
   },
   tabButton: {
     flex: 1,
     alignItems: 'center',
     paddingVertical: 12,
-    backgroundColor: '#bbb',
+    backgroundColor: '#FFFFFF',
     marginHorizontal: 4,
     borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#94A3B8',
   },
   activeTab: {
-    backgroundColor: '#008080',
+    backgroundColor: '#0F5132',
+    borderColor: '#0F5132',
   },
   tabText: {
-    color: '#444',
+    color: '#0F172A',
     fontWeight: 'bold',
   },
   activeTabText: {

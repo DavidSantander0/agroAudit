@@ -38,6 +38,7 @@ export const initDB = () => {
           fecha_creacion TEXT NOT NULL,
           total_racimos INTEGER NOT NULL,
           monto_total REAL NOT NULL,
+          nivel_auditoria INTEGER DEFAULT 1,
           duracion_conteo_seg INTEGER DEFAULT 0,
           foto_camion_uri TEXT NOT NULL,
           estado_sync TEXT DEFAULT 'PENDIENTE'
@@ -116,6 +117,14 @@ export const initDB = () => {
     } catch (mErr) {
       if (!String(mErr?.message || mErr || '').includes('duplicate column name')) {
         console.warn('Migración duracion_conteo_seg no aplicada:', mErr);
+      }
+    }
+
+    try {
+      db.execSync(`ALTER TABLE ventas ADD COLUMN nivel_auditoria INTEGER DEFAULT 1;`);
+    } catch (mErr) {
+      if (!String(mErr?.message || mErr || '').includes('duplicate column name')) {
+        console.warn('Migración nivel_auditoria no aplicada:', mErr);
       }
     }
 

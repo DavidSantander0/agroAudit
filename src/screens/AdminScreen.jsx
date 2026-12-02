@@ -24,7 +24,8 @@ const AdminScreen = ({ navigation }) => {
     for (const product of Object.keys(PRODUCT_SIZES)) {
       normalized[product] = {};
       for (const size of PRODUCT_SIZES[product]) {
-        const value = Number(precios?.[product]?.[size]);
+        const raw = String(precios?.[product]?.[size] ?? '').trim().replace(',', '.');
+        const value = Number(raw);
         if (Number.isNaN(value) || value < 0) {
           Alert.alert('Error', `Tarifa inválida para ${product} ${size}`);
           return;
@@ -57,14 +58,14 @@ const AdminScreen = ({ navigation }) => {
   if (!config) return <View style={styles.container}><Text>Cargando...</Text></View>;
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>Panel de Administración</Text>
 
       <Text style={styles.section}>Nivel de auditoría</Text>
       <View style={styles.row}>
         {[1, 2, 3].map((n) => (
           <TouchableOpacity key={n} style={[styles.pill, config.nivel_auditoria === n && styles.activePill]} onPress={() => setConfig((p) => ({ ...p, nivel_auditoria: n }))}>
-            <Text style={styles.pillText}>{n}</Text>
+            <Text style={[styles.pillText, config.nivel_auditoria === n && styles.activePillText]}>{n}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -120,20 +121,21 @@ const AdminScreen = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: { padding: 16, paddingBottom: 48 },
-  title: { fontSize: 20, fontWeight: '800', marginBottom: 14 },
-  section: { fontSize: 16, fontWeight: '700', marginTop: 12, marginBottom: 8 },
+  container: { padding: 16, paddingBottom: 120, backgroundColor: '#F1F5F9' },
+  title: { fontSize: 20, fontWeight: '800', marginBottom: 14, color: '#0F172A' },
+  section: { fontSize: 16, fontWeight: '700', marginTop: 12, marginBottom: 8, color: '#0F172A' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  pill: { backgroundColor: '#ddd', padding: 10, borderRadius: 8 },
-  activePill: { backgroundColor: '#008080' },
-  pillText: { fontWeight: '800', color: '#fff' },
-  value: { fontSize: 18, fontWeight: '800' },
-  productBlock: { backgroundColor: '#f5f5f5', padding: 12, borderRadius: 10, marginBottom: 10 },
-  productTitle: { fontWeight: '800', marginBottom: 6 },
+  pill: { backgroundColor: '#E2E8F0', padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#94A3B8' },
+  activePill: { backgroundColor: '#0F5132', borderColor: '#0F5132' },
+  pillText: { fontWeight: '800', color: '#222' },
+  activePillText: { color: '#fff' },
+  value: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
+  productBlock: { backgroundColor: '#FFFFFF', padding: 12, borderRadius: 10, marginBottom: 10, borderWidth: 1, borderColor: '#CBD5E1' },
+  productTitle: { fontWeight: '800', marginBottom: 6, color: '#0F172A' },
   priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, paddingHorizontal: 10, minWidth: 90, backgroundColor: '#fff' },
-  saveBtn: { backgroundColor: '#006666', padding: 14, borderRadius: 10, alignItems: 'center', marginTop: 12 },
-  auditBtn: { backgroundColor: '#0a7', padding: 14, borderRadius: 10, alignItems: 'center', marginTop: 12 },
+  input: { borderWidth: 1, borderColor: '#94A3B8', borderRadius: 8, paddingHorizontal: 10, minWidth: 90, backgroundColor: '#FFFFFF', color: '#0F172A' },
+  saveBtn: { backgroundColor: '#0F5132', padding: 14, borderRadius: 10, alignItems: 'center', marginTop: 12 },
+  auditBtn: { backgroundColor: '#1E3A8A', padding: 14, borderRadius: 10, alignItems: 'center', marginTop: 12 },
   saveText: { color: '#fff', fontWeight: '800' },
 });
 

@@ -71,7 +71,7 @@ const QuickKeypad = ({ onTriggerSurprise }) => {
           <Text style={styles.text}>+{value}</Text>
         </TouchableOpacity>
       ))}
-      <TouchableOpacity style={[styles.button, { backgroundColor: '#444' }]} onPress={openOther}>
+      <TouchableOpacity style={[styles.button, styles.otherButton]} onPress={openOther}>
         <Text style={styles.text}>[+ Otro]</Text>
       </TouchableOpacity>
 
@@ -123,10 +123,13 @@ const styles = StyleSheet.create({
   button: {
     width: '31%',
     marginVertical: 6,
-    backgroundColor: '#008080',
+    backgroundColor: '#0F766E',
     borderRadius: 8,
     paddingVertical: 14,
     alignItems: 'center',
+  },
+  otherButton: {
+    backgroundColor: '#1E293B',
   },
   text: {
     fontSize: 18,
@@ -138,22 +141,24 @@ const styles = StyleSheet.create({
 const modalStyles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center' },
   modal: { width: '90%', backgroundColor: '#fff', borderRadius: 12, padding: 14, alignItems: 'center' },
-  display: { fontSize: 40, fontWeight: '800', marginBottom: 10, color: '#111' },
+  display: { fontSize: 40, fontWeight: '800', marginBottom: 10, color: '#0F172A' },
   grid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   key: {
     width: '31%',
     paddingVertical: 14,
     marginVertical: 5,
-    backgroundColor: '#e0e0e0',
+    backgroundColor: '#E2E8F0',
     borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#94A3B8',
   },
-  okKey: { backgroundColor: '#008080' },
-  delKey: { backgroundColor: '#c62828' },
-  keyText: { fontSize: 18, fontWeight: '700', color: '#111' },
+  okKey: { backgroundColor: '#0F5132' },
+  delKey: { backgroundColor: '#B91C1C' },
+  keyText: { fontSize: 18, fontWeight: '700', color: '#0F172A' },
   cancelBtn: { marginTop: 8, paddingVertical: 10, width: '100%', alignItems: 'center' },
-  cancelText: { fontSize: 16, fontWeight: '700', color: '#555' },
+  cancelText: { fontSize: 16, fontWeight: '700', color: '#334155' },
 });
 
 export default QuickKeypad;

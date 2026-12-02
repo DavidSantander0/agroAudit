@@ -128,12 +128,12 @@ const CounterScreen = ({ navigation }) => {
 export default CounterScreen;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
+  container: { flex: 1, backgroundColor: '#F1F5F9' },
   bottomBar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 6 },
-  undoButton: { backgroundColor: '#ddd', padding: 10, borderRadius: 8 },
-  undoText: { color: '#000', fontWeight: '600' },
-  subtotalText: { alignSelf: 'center', fontWeight: '700', color: '#222' },
+  undoButton: { backgroundColor: '#E2E8F0', padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#64748B' },
+  undoText: { color: '#0F172A', fontWeight: '600' },
+  subtotalText: { alignSelf: 'center', fontWeight: '700', color: '#0F172A' },
   closeContainer: { padding: 12 },
-  closeButton: { backgroundColor: '#006666', padding: 14, borderRadius: 8, alignItems: 'center' },
-  closeButtonText: { color: '#fff', fontWeight: '800' },
+  closeButton: { backgroundColor: '#0F5132', padding: 14, borderRadius: 8, alignItems: 'center' },
+  closeButtonText: { color: '#FFFFFF', fontWeight: '800' },
 });

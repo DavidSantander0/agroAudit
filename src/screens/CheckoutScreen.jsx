@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert } from 'react-native';
-import { useHarvestStore } from '../store/useHarvestStore';
+import { useHarvestStore, DEFAULT_BUYER } from '../store/useHarvestStore';
 import salesRepository from '../database/salesRepository';
 import SurpriseCameraModal from '../components/SurpriseCameraModal';
 import { syncPendingSales } from '../services/syncService';
@@ -32,7 +32,7 @@ const CheckoutScreen = ({ navigation }) => {
     try {
       const inicioTs = useHarvestStore.getState().inicioLoteTs;
       const duracionConteoSeg = inicioTs ? Math.max(1, Math.round((Date.now() - inicioTs) / 1000)) : 0;
-      const idVenta = salesRepository.guardarVentaCompleta({ nombreComprador: clienteActual || 'Jaime Leopoldo', conteo, evidenciasTemp, fotoCamionUri, duracionConteoSeg });
+      const idVenta = salesRepository.guardarVentaCompleta({ nombreComprador: clienteActual || DEFAULT_BUYER, conteo, evidenciasTemp, fotoCamionUri, duracionConteoSeg });
       syncPendingSales().catch(() => {});
       reiniciarVenta();
       Alert.alert('Venta guardada', `ID: ${idVenta}`);
@@ -46,17 +46,17 @@ const CheckoutScreen = ({ navigation }) => {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} style={{ flex: 1, backgroundColor: '#F1F5F9' }}>
       <Text style={styles.title}>Resumen de Venta</Text>
-      <Text style={{ marginBottom: 8, fontWeight: '700' }}>Comprador: {clienteActual || 'Jaime Leopoldo'}</Text>
+      <Text style={styles.mainText}>Comprador: {clienteActual || DEFAULT_BUYER}</Text>
       {resumen.detalles.map(d => (
         <View key={`${d.producto}-${d.tamano}`} style={styles.row}>
-          <Text>{d.producto} {d.tamano}</Text>
-          <Text>{d.cantidad_total} x ${d.precio_unitario.toFixed(2)} = ${d.subtotal.toFixed(2)}</Text>
+          <Text style={styles.mainText}>{d.producto} {d.tamano}</Text>
+          <Text style={styles.mainText}>{d.cantidad_total} x ${d.precio_unitario.toFixed(2)} = ${d.subtotal.toFixed(2)}</Text>
         </View>
       ))}
-      <View style={styles.row}><Text>Total racimos:</Text><Text>{resumen.totalRacimos}</Text></View>
-      <View style={styles.row}><Text>Monto total:</Text><Text>${resumen.montoTotal.toFixed(2)}</Text></View>
+      <View style={styles.row}><Text style={styles.mainText}>Total racimos:</Text><Text style={styles.mainText}>{resumen.totalRacimos}</Text></View>
+      <View style={styles.row}><Text style={styles.mainText}>Monto total:</Text><Text style={styles.mainText}>${resumen.montoTotal.toFixed(2)}</Text></View>
 
       <TouchableOpacity style={styles.photoBtn} onPress={() => setModalVisible(true)}>
         <Text style={{ color: '#fff' }}>{fotoCamionUri ? 'Foto tomada' : 'Tomar foto del camión'}</Text>
@@ -71,6 +71,6 @@ const CheckoutScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({ container: { padding: 16, paddingBottom: 48 }, title: { fontSize: 18, fontWeight: '800', marginBottom: 12 }, row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }, photoBtn: { backgroundColor: '#008080', padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 12 }, confirmBtn: { backgroundColor: '#006666', padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 12 } });
+const styles = StyleSheet.create({ container: { padding: 16, paddingBottom: 48 }, title: { fontSize: 18, fontWeight: '800', marginBottom: 12, color: '#0F172A' }, mainText: { color: '#0F172A' }, row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#CBD5E1' }, photoBtn: { backgroundColor: '#1E3A8A', padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 12 }, confirmBtn: { backgroundColor: '#0F5132', padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 12 } });
 
 export default CheckoutScreen;

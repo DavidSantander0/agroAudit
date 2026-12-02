@@ -162,14 +162,14 @@ const SurpriseCameraModal = ({ visible, tiempoLimiteSeg = 40, mostrarTimer = fal
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
-  headerInfo: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, backgroundColor: 'rgba(0,0,0,0.6)', paddingVertical: 8, alignItems: 'center' },
+  headerInfo: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, backgroundColor: 'rgba(0,0,0,0.6)', paddingTop: 36, paddingBottom: 10, alignItems: 'center' },
   headerText: { color: '#fff', fontSize: 16, fontWeight: '700', textAlign: 'center' },
   camera: { flex: 1 },
-  controls: { position: 'absolute', bottom: 40, left: 0, right: 0, alignItems: 'center' },
+  controls: { position: 'absolute', bottom: 56, left: 0, right: 0, alignItems: 'center' },
   captureButton: { backgroundColor: '#ff4444', paddingHorizontal: 36, paddingVertical: 18, borderRadius: 40 },
   captureText: { color: '#fff', fontWeight: 'bold', fontSize: 18 },
   cancelCapture: { backgroundColor: '#666', paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
-  timerContainer: { position: 'absolute', top: 40, right: 20, backgroundColor: 'rgba(0,0,0,0.6)', padding: 8, borderRadius: 6 },
+  timerContainer: { position: 'absolute', top: 52, right: 20, backgroundColor: 'rgba(0,0,0,0.6)', padding: 8, borderRadius: 6 },
   timerText: { color: '#fff', fontSize: 16, fontWeight: '700' }
 });
 

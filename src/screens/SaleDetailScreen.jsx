@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, ScrollView, StyleSheet, Image, Modal, TouchableOpacity } from 'react-native';
 import salesRepository from '../database/salesRepository';
 import { subscribeSyncCompleted } from '../services/syncService';
+import { OCCASIONAL_BUYER } from '../store/useHarvestStore';
 
 const SaleDetailScreen = ({ route }) => {
   const idVenta = route?.params?.idVenta;
@@ -33,10 +34,14 @@ const SaleDetailScreen = ({ route }) => {
   const segundos = duracionSeg % 60;
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} style={{ flex: 1, backgroundColor: '#F1F5F9' }}>
       <Text style={styles.title}>Detalle de Auditoría</Text>
       <Text style={styles.line}>Comprador: {venta.nombre_comprador}</Text>
       <Text style={styles.line}>Fecha: {new Date(venta.fecha_creacion).toLocaleString()}</Text>
+      <Text style={styles.line}>Nivel de auditoría: {Number(venta.nivel_auditoria || 1)}</Text>
+      {venta.nombre_comprador === OCCASIONAL_BUYER ? (
+        <Text style={styles.speedAlert}>ALERTA: VENTA REGISTRADA A COMPRADOR OCASIONAL</Text>
+      ) : null}
       <Text style={styles.line}>Estado: {venta.estado_sync}</Text>
       <Text style={styles.line}>Total racimos: {venta.total_racimos}</Text>
       <Text style={styles.line}>Monto: ${Number(montoTotal || 0).toFixed(2)}</Text>
@@ -90,18 +95,18 @@ const SaleDetailScreen = ({ route }) => {
 
 const styles = StyleSheet.create({
   container: { padding: 16, paddingBottom: 48 },
-  title: { fontSize: 20, fontWeight: '800', marginBottom: 12 },
-  section: { fontSize: 16, fontWeight: '800', marginTop: 16, marginBottom: 8 },
-  line: { marginBottom: 4 },
-  card: { backgroundColor: '#f5f5f5', padding: 12, borderRadius: 10, marginBottom: 10 },
-  bold: { fontWeight: '800' },
-  alert: { color: 'red', fontWeight: '800', marginTop: 6 },
-  speedAlert: { color: '#d84315', fontWeight: '900', marginVertical: 10, backgroundColor: '#fff3e0', padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#ff9800' },
+  title: { fontSize: 20, fontWeight: '800', marginBottom: 12, color: '#0F172A' },
+  section: { fontSize: 16, fontWeight: '800', marginTop: 16, marginBottom: 8, color: '#0F172A' },
+  line: { marginBottom: 4, color: '#0F172A' },
+  card: { backgroundColor: '#FFFFFF', padding: 12, borderRadius: 10, marginBottom: 10, borderWidth: 1, borderColor: '#CBD5E1' },
+  bold: { fontWeight: '800', color: '#0F172A' },
+  alert: { color: '#B91C1C', fontWeight: '800', marginTop: 6 },
+  speedAlert: { color: '#C2410C', fontWeight: '900', marginVertical: 10, backgroundColor: '#FFF3E0', padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#EA580C' },
   image: { width: '100%', height: 220, borderRadius: 12, marginTop: 10 },
   thumb: { width: 120, height: 120, borderRadius: 8, marginTop: 8 },
   previewWrap: { flex: 1, backgroundColor: '#000', justifyContent: 'center', alignItems: 'center' },
   preview: { width: '100%', height: '85%' },
-  closeBtn: { position: 'absolute', bottom: 30, backgroundColor: '#fff', paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 },
+  closeBtn: { position: 'absolute', bottom: 56, backgroundColor: '#fff', paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 },
   closeText: { fontWeight: '800' },
 });
 

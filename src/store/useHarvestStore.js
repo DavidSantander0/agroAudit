@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 
+export const DEFAULT_BUYER = 'Maria Patricia Moreno Rivera';
+export const OCCASIONAL_BUYER = 'Comprador Ocasional';
+
 export const PRODUCT_SIZES = {
   MAQUENO: ['G', 'M', 'P'],
   VERDE: ['G', 'M'],
@@ -15,7 +18,7 @@ const createConteo = () => ({
 });
 
 export const useHarvestStore = create((set, get) => ({
-  clienteActual: 'Jaime Leopoldo',
+  clienteActual: DEFAULT_BUYER,
   categoriaActiva: 'MAQUENO', // MAQUENO, VERDE, SEDA, ORITO
   tamanoActivo: 'G',          // G, M, P, U
   fotosSorpresaTomadas: 0,
@@ -119,8 +122,8 @@ export const useHarvestStore = create((set, get) => ({
   }),
 
   // iniciar nuevo lote con comprador único por defecto
-  iniciarNuevoLote: () => set((state) => ({
-    clienteActual: 'Jaime Leopoldo',
+  iniciarNuevoLote: (nombreComprador = DEFAULT_BUYER) => set((state) => ({
+    clienteActual: nombreComprador || DEFAULT_BUYER,
     inicioLoteTs: Date.now(),
     fotosSorpresaTomadas: 0,
     evidenciasTemp: [],

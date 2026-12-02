@@ -29,11 +29,11 @@ const SequenceTape = () => {
 
 const styles = StyleSheet.create({
   scroll: {
-    backgroundColor: '#f7f7f7',
+    backgroundColor: '#FFFFFF',
     paddingVertical: 12,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: '#ccc',
+    borderColor: '#CBD5E1',
     flexGrow: 0,
   },
   contentContainer: {
@@ -48,16 +48,16 @@ const styles = StyleSheet.create({
   itemText: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#333',
+    color: '#0F172A',
   },
   plusSign: {
     marginLeft: 4,
     fontSize: 20,
     fontWeight: '600',
-    color: '#333',
+    color: '#0F5132',
   },
   emptyText: {
-    color: '#999',
+    color: '#64748B',
     fontStyle: 'italic',
   },
 });
