@@ -47,3 +47,11 @@ El comportamiento se rige dinámicamente leyendo la fila `id_config = 1` de la t
   - **Techo combinado:** la probabilidad final se limita a un máximo de `0.50`.
   - **Telemetría anti-transcripción:** `inicioLoteTs` marca el inicio del lote y cada toque se guarda en `tapsHistory` como `{ tam, valor }`.
   - **Firma de inicio de lote:** `iniciarNuevoLote(nombreComprador = DEFAULT_BUYER)` recibe un comprador opcional y lo persiste como `clienteActual`.
+
+## 7. Empaquetado, Distribución Android y OTA (EAS Build + EAS Update)
+- El paquete Android oficial es `com.agroaudit.app` y debe mantenerse sincronizado con `app.json` y los perfiles de build.
+- El perfil `preview` de `eas.json` debe generar un APK instalable con `android.buildType: "apk"` y `channel: "preview"`.
+- `runtimeVersion` debe usar la política `appVersion` para alinear las actualizaciones OTA de JavaScript con la versión instalada.
+- `expo-updates` se usa para distribuir actualizaciones OTA de JavaScript sin reinstalar la APK.
+- Las variables de entorno públicas `EXPO_PUBLIC_*` deben inyectarse en el entorno de EAS con `eas env:push`; no se deben almacenar credenciales ni secretos en `app.json`.
+- `app.json` solo debe contener configuración estática segura: nunca credenciales, tokens ni valores sensibles de `.env`.

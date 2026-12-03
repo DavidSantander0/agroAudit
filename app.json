@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "AgroAudit",
-    "slug": "AgroAudit",
+    "slug": "agroaudit",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -9,7 +9,30 @@
     "ios": {
       "supportsTablet": true
     },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "AgroAudit requiere acceso a la cámara para capturar evidencias de auditoría y del camión."
+        }
+      ],
+      "expo-sqlite"
+    ],
     "android": {
+      "package": "com.agroaudit.app",
+      "versionCode": 1,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -17,17 +40,14 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
+    "extra": {
+      "eas": {
+        "projectId": "d55735d2-ec58-44c3-8fb4-24bc6b0ee89d"
+      }
     },
-    "plugins": [
-      [
-        "expo-camera",
-        {
-          "cameraPermission": "La aplicación requiere acceso a la cámara para registrar evidencias de cosecha y carga."
-        }
-      ],
-      "expo-sqlite"
-    ]
+    "owner": "mdfck",
+    "updates": {
+      "url": "https://u.expo.dev/d55735d2-ec58-44c3-8fb4-24bc6b0ee89d"
+    }
   }
 }
