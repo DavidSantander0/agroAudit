@@ -13,7 +13,7 @@
 
 **Plataforma Offline-First para registro de cosechas en campo con motor probabilístico de auditoría fotográfica y panel administrativo en tiempo real con detección de anomalías.**
 
-[Arquitectura](#-arquitectura-del-sistema) • [Funcionalidades](#-funcionalidades-principales) • [Capturas](#-vista-previa) • [Instalación](#-instalación-y-configuración)
+[Arquitectura](#-arquitectura-del-sistema) • [Funcionalidades](#-funcionalidades-principales) • [Instalación](#-instalación-y-configuración)
 
 </div>
 
