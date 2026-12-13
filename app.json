@@ -48,6 +48,7 @@
     "owner": "mdfck",
     "updates": {
       "url": "https://u.expo.dev/d55735d2-ec58-44c3-8fb4-24bc6b0ee89d"
-    }
+    },
+    "platforms": ["android"]
   }
 }

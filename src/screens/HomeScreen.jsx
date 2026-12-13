@@ -36,7 +36,7 @@ const HomeScreen = ({ navigation }) => {
   return (
     <ScrollView contentContainerStyle={styles.container} style={styles.screen}>
       <TouchableOpacity onLongPress={() => setPinModalVisible(true)} delayLongPress={2000}>
-        <Text style={styles.title}>AgroAudit</Text>
+        <Text style={styles.title}>AgroAudit v1.0.1</Text>
       </TouchableOpacity>
 
       <Text style={styles.sectionLabel}>Seleccionar comprador</Text>
