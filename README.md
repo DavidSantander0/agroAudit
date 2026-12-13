@@ -19,7 +19,7 @@
 
 ---
 
-## 🎯 Problema y Solución
+##  Problema y Solución
 
 En operaciones agrícolas de campo, el registro manual en papel genera pérdidas por mermas no auditadas, errores de cálculo, baja conectividad y falta de trazabilidad en tiempo real.
 
@@ -29,7 +29,7 @@ En operaciones agrícolas de campo, el registro manual en papel genera pérdidas
 
 ---
 
-## 🏗️ Arquitectura del Sistema
+##  Arquitectura del Sistema
 
 ```mermaid
 flowchart LR
@@ -63,9 +63,9 @@ flowchart LR
 
 ---
 
-## 🚀 Funcionalidades Principales
+##  Funcionalidades Principales
 
-| 📱 Aplicación Móvil (`agroaudit-mobile`) | 💻 Panel Administrativo (`agroaudit-web`) |
+|  Aplicación Móvil (`agroaudit-mobile`) |  Panel Administrativo (`agroaudit-web`) |
 | :--- | :--- |
 | **Operación 100% Offline-First:** Persistencia local en `expo-sqlite` con cola de sincronización automática hacia Firestore. | **Monitoreo en Tiempo Real:** Visualización instantánea de lotes y ventas sincronizadas mediante suscripciones activas (`useVentasRealtime`). |
 | **Motor de Auditoría Sorpresa:** Algoritmo probabilístico ponderado con *cooldowns*, límites por lote y detección de rachas que exige evidencia fotográfica aleatoria. | **Detector de Anomalías (`anomalyDetector`):** Alertas automáticas por conteos excesivamente rápidos, duraciones inusuales o ventas a compradores ocasionales. |
@@ -106,7 +106,7 @@ agroAudit/
 
 ---
 
-## 🛠️ Stack Tecnológico
+##  Stack Tecnológico
 
 * **Mobile:** React Native, Expo, JavaScript, Zustand, `expo-sqlite`, `expo-camera`, `expo-file-system`, React Navigation, EAS Build & Update.
 * **Web:** React, TypeScript, Vite, CSS responsivo.
